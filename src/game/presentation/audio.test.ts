@@ -1,8 +1,12 @@
 import {RADIO_REPLY_LINES,RADIO_DEFAULT_REPLY,RADIO_TARGET_FOLLOW_REPLY,KYLIE_TOWER_WARNING,SHERIDAN_SCORP_ASV_BOARDED,SHERIDAN_INFANTRY_WARNING} from '../content/radio-dialogue.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {GameAudio} from './audio.ts';
+import {GameAudio,waypointAnnouncement} from './audio.ts';
 import {defaults} from '../settings.ts';
+test('waypoint guidance names the selected point',()=>{
+ assert.deepEqual(waypointAnnouncement(1),{ja:'第一ウェイポイント',en:'Waypoint 1'});
+ assert.deepEqual(waypointAnnouncement(2),{ja:'第2ウェイポイント',en:'Waypoint 2'});
+});
 test('drive audio is quiet, changes with speed, mutes on exit/pause and reuses its nodes',()=>{
  const ramps:number[]=[],frequencies:number[]=[];let oscillators=0;
  const param=()=>({value:0,setValueAtTime(v:number){this.value=v;},cancelScheduledValues(){},linearRampToValueAtTime(v:number){this.value=v;ramps.push(v);},setTargetAtTime(v:number){this.value=v;frequencies.push(v);}});

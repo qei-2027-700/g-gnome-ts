@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {advanceSimulation,resolveMissionPanel} from './session.ts';
-import {missionBriefing} from './presentation/mission-briefing.ts';
+import {missionBriefing,missionOptionsFrame} from './presentation/mission-briefing.ts';
 import {missionMap,missionMapObjectives} from './presentation/mission-map.ts';
 import {Simulation,type Input} from './simulation/simulation.ts';
 import {MISSION} from './content/mission-1-1.ts';
@@ -178,6 +178,13 @@ test('cleared missions are marked on the briefing list and an empty record leave
  assert.ok(other.slice(other.indexOf('id="missionSelect"'),other.indexOf('</button>',other.indexOf('id="missionSelect"'))).includes('クリア'));
  const uncleared=missionBriefing(MISSIONS.find(item=>item.id==='4-5')!,MISSIONS,'ja',progress);
  assert.ok(!uncleared.slice(uncleared.indexOf('id="missionSelect"'),uncleared.indexOf('</button>',uncleared.indexOf('id="missionSelect"'))).includes('クリア'));
+ const options=missionOptionsFrame('<p id="settingsProbe">OPTIONS</p>',mission,MISSIONS,'ja',progress);
+ assert.match(options,/class="mission-console settings-console"/);
+ assert.match(options,/console-screen[\s\S]*id="settingsProbe"/);
+ assert.match(options,/aria-current="page">OPTIONS/);
+ assert.ok(!options.includes('console-title'));
+ assert.ok(options.includes('data-cleared="true"'));
+ assert.equal(missionBriefing(mission,MISSIONS,'ja',progress).includes('settings-console'),false);
 });
 
 test('campaign storage keeps the latest clear and the last selection, and drops corrupt or preview rows',()=>{

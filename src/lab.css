@@ -1,14 +1,36 @@
-#station[data-panel="lab"] #overlay{inset:0;padding:0;background:#090b09;backdrop-filter:none}
-.lab-console{position:relative;display:grid;grid-template-columns:minmax(132px,13%) minmax(0,1fr) minmax(132px,13%);grid-template-rows:auto minmax(0,1fr) auto auto;width:100%;height:100%;padding:18px 12px 8px;color:#48d457;background:linear-gradient(90deg,#954c3a 0,#3d3e35 10%,#101913 14%,#101913 86%,#3d3e35 90%,#954c3a 100%);font-family:monospace;text-shadow:0 0 8px #1da72880}
-.lab-title{grid-column:2;grid-row:1;text-align:center;font-size:clamp(22px,3vw,42px);padding:12px 8px 10px;background:#000;border:10px ridge #778380;border-bottom:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lab-categories,.lab-factions{grid-row:2;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:10px}
-.lab-categories{grid-column:1}.lab-factions{grid-column:3}
-.lab-categories button,.lab-factions button{min-height:54px;padding:7px 3px;font-size:clamp(13px,1.45vw,24px);font-weight:bold;color:#46c955;background:#050706;border:6px ridge #828c88;box-shadow:0 5px 0 #1a201c}
-.lab-console button[aria-current]{color:#7aff8d;border-color:#b4c8bc;background:#124b3e}
-.lab-screen{grid-column:2;grid-row:2;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,1fr);min-height:0;overflow:auto;background:#000;border:10px ridge #778380;border-top:0;border-bottom:0}
-.lab-visual{position:relative;min-height:230px}.lab-visual canvas{display:block;width:100%;height:100%;min-height:230px;touch-action:none;outline:none}.lab-visual canvas:focus-visible{outline:2px solid #7aff8d;outline-offset:-4px}
-.lab-information{padding:2vh 2vw 1vh;overflow:auto}.lab-information dl{margin:0}.lab-information dl>div{display:flex;gap:12px;justify-content:space-between;padding:8px 0;border-bottom:1px solid #236b32}.lab-information dt{font-size:clamp(12px,1.4vw,21px);font-weight:bold;color:#48d457}.lab-information dd{font-size:clamp(12px,1.35vw,20px);text-align:right;color:#77d787}.lab-note,.lab-status{line-height:1.45;font-size:12px;color:#8cce94}.lab-note{border-top:2px solid #368a45;margin-top:28px;padding-top:16px}.lab-reference{font-size:12px;color:#a9f8ad}.lab-empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#7bc685}
-.lab-controls{grid-column:2;grid-row:3;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:10px;border:10px ridge #778380;border-top:0;background:#000}.lab-controls button{min-width:45px;padding:7px 10px;background:#09240d;border:1px solid #3da44a;color:#6eed70}.lab-controls span{min-width:60px;text-align:center}
-.lab-tabs{grid-column:1/-1;grid-row:4;display:flex;justify-content:center;gap:8px;padding:7px 0}.lab-tabs button{min-width:clamp(70px,12vw,180px);padding:12px 6px;border:7px outset #aeb0aa;background:#aeb0aa;color:#111;text-shadow:none;font-weight:bold;letter-spacing:2px}.lab-tabs button[aria-current]{border-color:#b5b8b1;box-shadow:inset 0 3px #2dff2d}.lab-tabs button:disabled{opacity:.5}
-@media(max-width:800px){.lab-console{grid-template-columns:90px minmax(0,1fr) 90px;padding:8px 3px}.lab-categories,.lab-factions{gap:4px;padding:3px}.lab-categories button,.lab-factions button{min-height:42px;border-width:3px;font-size:10px}.lab-screen{grid-template-columns:1fr;grid-template-rows:minmax(220px,1fr) auto}.lab-information{padding:12px}.lab-information dl{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.lab-tabs{gap:2px}.lab-tabs button{min-width:0;flex:1;border-width:4px;font-size:10px;letter-spacing:0}}
-@media(max-width:500px){.lab-console{grid-template-columns:58px minmax(0,1fr) 58px}.lab-categories button,.lab-factions button{font-size:8px;overflow-wrap:anywhere}.lab-title{font-size:17px;border-width:4px}.lab-screen{border-width:4px}.lab-controls{border-width:4px;padding:4px;gap:3px}.lab-controls button{min-width:28px;font-size:10px;padding:5px}.lab-information dl{grid-template-columns:1fr}.lab-tabs button{padding:7px 2px;font-size:8px}}
+/* LAB uses the mission console. Monitor content stays inside the black glass. */
+#station[data-panel="lab"] #overlay{position:absolute;inset:0;padding:0;background:#080908;backdrop-filter:none;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.lab-console .console-screen{display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;padding:1.5% 3.4% 1%;color:#3cff45;font-family:"Arial Narrow",Arial,sans-serif}
+.lab-console .lab-title{margin:0;text-align:center;color:#46ff48;font-size:2.55cqw;font-weight:500;line-height:1.05;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lab-console .lab-stage{min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)}
+.lab-console .lab-visual{position:relative;min-height:0}
+.lab-console .lab-visual canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+.lab-console .lab-visual canvas:focus-visible{outline:2px solid #b7ff54;outline-offset:-3px}
+.lab-console .lab-empty{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:8%;text-align:center;color:#8dff86;font-size:1.45cqw}
+.lab-console .lab-information{min-height:0;overflow:auto;padding:1.5% 1% 0 0;font-size:1.62cqw;line-height:1.32}
+.lab-console .lab-information p{margin:0 0 .12em}
+.lab-console .lab-information span{font-weight:700}
+.lab-console .lab-armament{margin-top:.9em;text-align:center}
+.lab-console .lab-information ul{margin:.3em 0 0;padding:0 0 0 1.2em;list-style:none}
+.lab-console .lab-note,.lab-console .lab-status{margin-top:.55em;font-size:.68em;line-height:1.35;color:#9ee89a}
+.lab-console .lab-reference{display:inline-block;margin-top:.3em;color:#c8ffc2;font-size:.68em}
+.lab-console .lab-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.35cqw .8cqw;padding-top:.2cqw}
+.lab-console .lab-controls span{min-width:4.2cqw;text-align:center;color:#46ff48;font-size:1.3cqw}
+.lab-console .lab-arrow{width:6.4cqw;height:3.2cqw;padding:0;border:0;background:transparent;color:#3dff45;filter:drop-shadow(0 0 .2cqw #168a22)}
+.lab-console .lab-arrow svg{display:block;width:100%;height:100%;fill:currentColor}
+.lab-console .lab-controls button:not(.lab-arrow){min-width:0;padding:.1cqw .35cqw;border:0;background:transparent;color:#46ff48;font:bold 1.2cqw/1 "Arial Narrow",Arial,sans-serif;text-shadow:0 0 .15cqw #0e6a14}
+.lab-console .lab-controls button:hover,.lab-console .lab-controls button:focus-visible{color:#e7ffd4;background:#10280c;outline:1px solid #b7ff54}
+.lab-console .lab-categories button,.lab-console .lab-factions button{position:absolute;margin:0;padding:0 .2cqw;border:0;border-radius:0;background:#020302;color:#3cff2f;box-shadow:none;font:bold 1.32cqw/1 "Arial Narrow",Arial,sans-serif;letter-spacing:-.055em;text-shadow:0 0 .2cqw #146814;white-space:nowrap;overflow:hidden}
+.lab-console .lab-categories button{left:1.9%;width:11.4%;height:3.7%}
+.lab-console .lab-categories button:nth-child(1){top:33.4%}
+.lab-console .lab-categories button:nth-child(2){top:41.5%}
+.lab-console .lab-categories button:nth-child(3){top:50.4%}
+.lab-console .lab-categories button:nth-child(4){top:59.2%}
+.lab-console .lab-factions button{left:88.05%;width:11.55%;height:4.45%}
+.lab-console .lab-factions button:nth-child(1){top:33%;height:4.2%}
+.lab-console .lab-factions button:nth-child(2){top:41.1%}
+.lab-console .lab-factions button:nth-child(3){top:50.19%}
+.lab-console .lab-factions button:nth-child(4){top:58.7%}
+.lab-console .lab-categories button:hover,.lab-console .lab-factions button:hover,.lab-console .lab-categories button:focus-visible,.lab-console .lab-factions button:focus-visible{background:#145532;color:#e9ffd8;outline:2px solid #b7ff54}
+.lab-console .lab-categories button[aria-current],.lab-console .lab-factions button[aria-current]{background:#4a9f51;color:#f4fff4;text-shadow:none}
+.lab-console .lab-categories button[aria-current]:hover,.lab-console .lab-factions button[aria-current]:hover{background:#62b868;color:#fff}

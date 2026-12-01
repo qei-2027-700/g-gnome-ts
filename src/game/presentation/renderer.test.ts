@@ -793,6 +793,27 @@ test('Union rocket tower uses a separate square tower model and cockpit frame',a
  engine.dispose();
 });
 
+test('Union meson guard tower keeps the square Union tower and swaps the racks for a roof cannon',async()=>{
+ const {hologramSvg}=await import('./hologram.ts');
+ const sim=new Simulation();sim.units=[makeUnit('union-meson-reference','union-meson-tower',0,20)];
+ const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4}),world=new World({} as HTMLCanvasElement,sim,engine),rig=world.rigs.get('union-meson-reference')!;
+ const meshes=rig.root.getChildMeshes();
+ assert.ok(meshes.some(mesh=>mesh.name==='union-tower-head'));
+ assert.equal(meshes.filter(mesh=>mesh.name==='union-tower-window').length,3);
+ assert.equal(meshes.filter(mesh=>mesh.name==='union-tower-rack').length,0);
+ assert.equal(meshes.some(mesh=>mesh.name==='union-tower-antenna'),false);
+ assert.equal(meshes.some(mesh=>mesh.name==='scorp-meson-column'),false);
+ assert.ok(meshes.some(mesh=>mesh.name==='union-meson-mid'));
+ assert.ok(meshes.some(mesh=>mesh.name==='union-meson-cannon'));
+ assert.equal(rig.cannon?.parent,rig.torso);
+ sim.units[0].aim=1.1;sim.units[0].aimPitch=.2;world.update(0);
+ assert.equal(rig.root.rotation.y,0);assert.equal(rig.torso.rotation.y,0);
+ assert.ok(Math.abs((rig.cannon?.rotation.y??0)-1.1)<1e-8);assert.ok(Math.abs((rig.cannon?.rotation.x??0)+.2)<1e-8);
+ assert.notEqual(hologramSvg('union-meson-tower'),hologramSvg('union-rocket-tower'));
+ assert.notEqual(hologramSvg('union-meson-tower'),hologramSvg('scorp-meson-tower'));
+ engine.dispose();
+});
+
 test('3-3 always initializes inside the ASV on launch, retry and return from another mission',async()=>{
  const {MISSION_3_3}=await import('../content/missions/mission-3-3.ts');
  const engine=new NullEngine({renderWidth:1280,renderHeight:720,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4});

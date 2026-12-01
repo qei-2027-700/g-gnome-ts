@@ -63,6 +63,7 @@
 | [reference/scorp-rocket-tower/](reference/scorp-rocket-tower/) | Scorpロケットタワーの正面カードと機内画像。[観察記録](../docs/reference/vehicles/scorp-rocket-tower/README.md) |
 | [reference/scope-mison-guard-tower/](reference/scope-mison-guard-tower/) | Scorpミーゾン・ガードタワーの正面・側面カードと機内画像。[観察記録](../docs/reference/vehicles/scorp-meson-tower/README.md) |
 | [reference/union-rocket-tower/](reference/union-rocket-tower/) | Unionロケットタワーの正面カードと機内画像。[観察記録](../docs/reference/vehicles/union-rocket-tower/README.md) |
+| [reference/union-mison-guard-tower/](reference/union-mison-guard-tower/) | Unionミーゾン・ガードタワーの正面カード。[観察記録](../docs/reference/vehicles/union-meson-tower/README.md) |
 | [reference/merc-meson-tower/merc-mison.png](reference/merc-meson-tower/merc-mison.png) | Mercミーゾン・ガードタワーの外観基準。濃紺の先広がりの頭部、灰色の台座、赤い塗装片。[専用外観](../docs/reference/vehicles/merc-meson-tower/README.md#merc-misonpngに基づく専用外観2026-10-30) |
 | [reference/merc-assault/merc-assult-hawk-yoko.png](reference/merc-assault/merc-assult-hawk-yoko.png) | ユーザー提供のMerc Assault横向き画像。[4本脚と配色の参照](../docs/reference/vehicles/merc-assault/README.md)。ゲーム画面の背景には使用しない |
 | [reference/darken-tactical/darken-td-front-hawk.png](reference/darken-tactical/darken-td-front-hawk.png) | Darken Tactical Defense HAWCの前面形状と性能・武装。[観察記録](../docs/reference/vehicles/darken/README.md#tactical-defense-hawcstalker) |

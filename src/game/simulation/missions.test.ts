@@ -1311,7 +1311,11 @@ test('4-5 starts on the eastern passage facing west and keeps the route west of 
  const spawn=(id:string)=>MISSION_4_5.units.find(unit=>unit.id===id)!;
  const at=(id:string)=>s.units.find(unit=>unit.id===id)!;
  assert.ok(spawn('east-asv').x<spawn('east-sentry').x&&spawn('east-sentry').x<spawn('east-meson').x&&spawn('east-meson').x<spawn('player-assault').x);
- assert.equal(spawn('east-meson').kind,'scorp-meson-tower');
+ assert.equal(spawn('east-meson').kind,'union-meson-tower');
+ assert.equal(at('east-meson').spec.name,'Union Meson Guard Tower');
+ assert.equal(at('east-meson').spec.faction,'union');
+ assert.deepEqual(at('east-meson').spec.weapons,['GAUS30']);
+ assert.equal(at('east-meson').spec.powerSupply,'external');
  assert.equal(spawn('east-sentry').kind,'union-sentry');
  assert.equal(spawn('east-asv').kind,'union-asv');
  assert.equal(at('east-asv').iff,'4502');
@@ -1335,7 +1339,7 @@ test('4-5 starts on the eastern passage facing west and keeps the route west of 
  assert.ok(power.x<spawn('east-asv').x&&power.z>spawn('east-asv').z);
  assert.ok(spawn('northwest-sentry').x<power.x&&power.x<spawn('northwest-meson').x);
  assert.equal(spawn('northwest-sentry').kind,'union-sentry');
- assert.equal(spawn('northwest-meson').kind,'scorp-meson-tower');
+ assert.equal(spawn('northwest-meson').kind,'union-meson-tower');
  assert.ok(spawn('route-td').x<spawn('route-aip').x&&spawn('route-aip').x<spawn('east-asv').x);
  assert.equal(spawn('route-aip').kind,'union-aip');
  const waypoint1=MISSION_4_5.waypoints.find(w=>w.id===1)!,waypoint2=MISSION_4_5.waypoints.find(w=>w.id===2)!;

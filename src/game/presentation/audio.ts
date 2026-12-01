@@ -22,6 +22,7 @@ function missileDistanceGain(source:HorizontalPosition,listener:HorizontalPositi
   return Math.max(0,1-Math.hypot(source.x-listener.x,source.z-listener.z)/MISSILE_AUDIO_MAX_DISTANCE);
 }
 export const DRIVE_PROFILES=VEHICLE_DRIVE_PROFILES;
+export function waypointAnnouncement(id:number){return {ja:id===1?'第一ウェイポイント':`第${id}ウェイポイント`,en:`Waypoint ${id}`};}
 // Dedicated character voices; system announcements retain their existing profiles.
 export const CHARACTER_VOICE_PROFILES={
  kylie:{pitch:.94,rate:1.04,preferred:/Otoya|Eddy|Alex|Tom/i},
@@ -35,13 +36,15 @@ export const RADIO_RESPONSE_STAGGER_SECONDS=.18;
 export class GameAudio {
   private occupiedUtterance:SpeechSynthesisUtterance|null=null;
   private afterOccupied:(()=>void)|null=null;
+  private echoSynth:SpeechSynthesis|null=null;
+  private echoTimer:ReturnType<typeof setTimeout>|undefined;
   sayMinefieldFound(){this.sayAlert('地雷原を発見','Minefield detected.','solemn');}
   sayOccupied(){
     if(!('speechSynthesis'in window)||!this.settings.voice)return;
-    this.stopRadio();speechSynthesis.cancel();this.afterOccupied=null;this.lastSpeech=performance.now();
+    this.stopRadio();this.cancelSpeech();this.afterOccupied=null;this.lastSpeech=performance.now();
     const utterance=this.utterance(this.settings.locale==='ja'?'占拠されています':'Occupied.','solemn');this.occupiedUtterance=utterance;
     const finish=()=>{if(this.occupiedUtterance!==utterance)return;this.occupiedUtterance=null;const next=this.afterOccupied;this.afterOccupied=null;next?.();};
-    utterance.onend=finish;utterance.onerror=finish;speechSynthesis.speak(utterance);
+    utterance.onend=finish;utterance.onerror=finish;this.speakSystem(utterance);
   }
   announceResult(won:boolean){
     if(won)return;
@@ -281,7 +284,7 @@ export class GameAudio {
     source.connect(gain);gain.connect(ctx.destination);source.onended=()=>{source.disconnect();gain.disconnect();};source.start();
   }
   private utterance(text:string,profile:VoiceProfile,personId?:string){
-    const u=new SpeechSynthesisUtterance(text);u.lang=this.settings.locale==='ja'?'ja-JP':'en-US';u.pitch=profile==='young'?1.2:.82;u.rate=profile==='young'?1:.88;u.volume=this.settings.voice;
+    const u=new SpeechSynthesisUtterance(text);u.lang=this.settings.locale==='ja'?'ja-JP':'en-US';u.pitch=profile==='young'?1.05:.82;u.rate=profile==='young'?1:.88;u.volume=this.settings.voice;
     const voices=speechSynthesis.getVoices().filter(v=>v.lang.startsWith(u.lang.slice(0,2))),character=personId==='kylie'||personId==='sheridan'||personId==='wilkins'?CHARACTER_VOICE_PROFILES[personId]:null;
     if(character){
       const male=voices.filter(v=>maleVoiceName.test(v.name)),kylie=male.find(v=>CHARACTER_VOICE_PROFILES.kylie.preferred.test(v.name))??male[0];
@@ -290,14 +293,32 @@ export class GameAudio {
     }else u.voice=voices.find(v=>/Kyoko|Samantha|female|女性|O-Ren/i.test(v.name))??voices[0]??null;
     return u;
   }
+  private cancelSpeech(){
+    if(this.echoTimer!==undefined){clearTimeout(this.echoTimer);this.echoTimer=undefined;}
+    this.echoSynth?.cancel();
+    if('speechSynthesis'in window)speechSynthesis.cancel();
+  }
+  private speakSystem(utterance:SpeechSynthesisUtterance){
+    speechSynthesis.speak(utterance);
+    if(typeof document==='undefined')return;
+    if(!this.echoSynth){const frame=document.createElement('iframe');frame.hidden=true;frame.setAttribute('aria-hidden','true');document.body.append(frame);this.echoSynth=frame.contentWindow?.speechSynthesis??null;}
+    const other=this.echoSynth;if(!other)return;
+    if(this.echoTimer!==undefined)clearTimeout(this.echoTimer);
+    other.cancel();
+    const echo=new SpeechSynthesisUtterance(utterance.text);
+    echo.lang=utterance.lang;echo.rate=utterance.rate;echo.pitch=Math.max(.5,utterance.pitch*.94);echo.volume=Math.min(1,utterance.volume*.62);
+    const voices=other.getVoices().filter(voice=>voice.lang.startsWith(echo.lang.slice(0,2)));
+    echo.voice=voices.find(voice=>voice.name===utterance.voice?.name)??voices.find(voice=>/Kyoko|Samantha|female|女性|O-Ren/i.test(voice.name))??voices[0]??null;
+    this.echoTimer=setTimeout(()=>{this.echoTimer=undefined;other.speak(echo);},40);
+  }
   say(ja:string,en:string,profile:VoiceProfile='young',priority=false){
     if(!('speechSynthesis'in window)||!this.settings.voice)return;
     const now=performance.now();
     // Target selection and the other cockpit callouts stay quiet until the transmission ends.
     if(this.radioPending>0)return;
     if(!priority&&now-this.lastSpeech<1800)return;
-    if(priority){this.occupiedUtterance=null;this.afterOccupied=null;speechSynthesis.cancel();}this.lastSpeech=now;
-    speechSynthesis.speak(this.utterance(this.settings.locale==='ja'?ja:en,profile));
+    if(priority){this.occupiedUtterance=null;this.afterOccupied=null;this.cancelSpeech();}this.lastSpeech=now;
+    this.speakSystem(this.utterance(this.settings.locale==='ja'?ja:en,profile));
   }
   sayAllyBoarded(){this.say('搭乗しました','Ally boarded','young',true);}
   sayAlert(ja:string,en:string,profile:VoiceProfile='young'){
@@ -369,7 +390,7 @@ export class GameAudio {
     this.occupiedUtterance=null;this.afterOccupied=null;
     if(!replies.length)return;
     this.stopRadio();const generation=this.radioGeneration;this.missionRadioCue=radioCueId?{id:radioCueId,generation}:null;this.radioPending=replies.length;this.lastSpeech=performance.now();
-    if('speechSynthesis'in window)speechSynthesis.cancel();
+    this.cancelSpeech();
     if(this.ctx?.state==='suspended'){try{await this.ctx.resume();}catch{this.radioPending=0;this.missionRadioCue=null;return;}if(generation!==this.radioGeneration)return;}
     if(!this.settings.voice){
       const start=this.ctx?.currentTime??0,duration=this.radioHiss(start,generation);this.radioPending=duration?1:0;
@@ -390,13 +411,13 @@ export class GameAudio {
   }
   sayReady(){
     if(this.radioPending>0||!('speechSynthesis'in window)||!this.settings.voice)return;
-    speechSynthesis.cancel();this.lastSpeech=performance.now();
+    this.cancelSpeech();this.lastSpeech=performance.now();
     // Keep the word intact so the synthesizer can pronounce its initial sound
     // and transitions naturally, using the existing female voice.
     const japanese=this.settings.locale==='ja',u=this.utterance(japanese?'レディー。':'Ready.','solemn');
-    u.pitch=japanese?.82:.68;u.rate=.88;speechSynthesis.speak(u);
+    u.pitch=japanese?.82:.68;u.rate=.88;this.speakSystem(u);
   }
   loadMusic(file:File){this.stopMusic();this.missionMusic=null;this.musicOwner='manual';this.musicError=null;this.url=URL.createObjectURL(file);this.music=new Audio(this.url);this.music.loop=true;this.music.volume=this.settings.music;return this.musicPaused?Promise.resolve():this.music.play();}
-  pause(preserveOccupied=false,preserveCollapse=false){if(!preserveCollapse){for(const source of this.collapseSources)source.stop();this.collapseSources.clear();}this.guidanceGeneration++;this.guidanceSource?.stop();this.guidanceSource=null;this.updateBuildingInterior(null,true);for(const source of this.gausShots)source.stop();this.gausShots.clear();for(const source of this.fireSources)source.stop();this.fireSources.clear();this.referenceLastAt.clear();this.zWaspStep=0;this.zWaspLast=-1;this.pauseMusic();for(const source of this.deathSources)source.stop();this.deathSources.clear();this.wind.pause();this.stopRadio();this.updateDrive(null,0,0,true);this.music?.pause();if(!preserveOccupied||!this.occupiedUtterance){this.occupiedUtterance=null;this.afterOccupied=null;if('speechSynthesis'in window)speechSynthesis.cancel();}}
+  pause(preserveOccupied=false,preserveCollapse=false){if(!preserveCollapse){for(const source of this.collapseSources)source.stop();this.collapseSources.clear();}this.guidanceGeneration++;this.guidanceSource?.stop();this.guidanceSource=null;this.updateBuildingInterior(null,true);for(const source of this.gausShots)source.stop();this.gausShots.clear();for(const source of this.fireSources)source.stop();this.fireSources.clear();this.referenceLastAt.clear();this.zWaspStep=0;this.zWaspLast=-1;this.pauseMusic();for(const source of this.deathSources)source.stop();this.deathSources.clear();this.wind.pause();this.stopRadio();this.updateDrive(null,0,0,true);this.music?.pause();if(!preserveOccupied||!this.occupiedUtterance){this.occupiedUtterance=null;this.afterOccupied=null;this.cancelSpeech();}}
   resume(){this.musicPaused=false;this.musicFailed=false;if(this.music)this.music.volume=this.musicVolume;this.playCurrentMusic();}
 }

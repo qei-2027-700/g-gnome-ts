@@ -1,5 +1,5 @@
 /* Preserve the reference console proportions at any viewport size. */
-#station:is([data-panel="briefing"],[data-panel="exit"]) #overlay{position:absolute;inset:0;padding:0;background:#080908;backdrop-filter:none;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#station:is([data-panel="briefing"],[data-panel="exit"]) #overlay,#station[data-panel="settings"]:has(.settings-console) #overlay{position:absolute;inset:0;padding:0;background:#080908;backdrop-filter:none;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .mission-console{position:relative;flex:none;width:min(100vw,139.4584vh);aspect-ratio:1442/1034;container-type:inline-size;background:var(--console-reference) center/100% 100% no-repeat;color:#22f315;font-family:"Arial Narrow",Arial,sans-serif;overflow:hidden}
 .console-screen{position:absolute;left:19.1%;top:5.1%;width:63.2%;height:78.1%;background:#000}
 .console-title{position:absolute;left:20.8%;top:4.8%;width:59.8%;height:4.1%;margin:0;text-align:center;color:#20ff09;font-size:2.85cqw;line-height:1.05;font-weight:500;white-space:nowrap}
@@ -33,6 +33,18 @@
 /* Cover the video overlay outside the original game artwork. */
 .mission-console:after{content:'';position:absolute;right:0;bottom:0;width:15.7%;height:9%;background:var(--console-reference) left bottom/637% 1111% no-repeat;transform:scaleX(-1);pointer-events:none}
 #briefingDetail{position:absolute;inset:0;padding:2.1cqw 1.5cqw;background:#000;color:#5fff36;font-size:1.55cqw;line-height:1.65;overflow:auto}
+.settings-console .console-screen{display:flex;flex-direction:column;overflow:auto;padding:1.4% 2.4% 1.1%;color:#d7ffd0}
+.settings-console .eyebrow{padding:0 0 .3cqw;border-color:#1d6b22;color:#8dff86;text-align:center;font-size:1cqw;letter-spacing:.16em}
+.settings-console h1{margin:.1cqw 0 .4cqw;text-align:center;color:#46ff48;font-size:2.3cqw;letter-spacing:.04em}
+.settings-console h2{margin:.2cqw 0 .35cqw;color:#46ff48;font-size:1.15cqw;font-weight:600;letter-spacing:.04em}
+.settings-console .settings-grid{flex:1;min-height:0;gap:1.6cqw}
+.settings-console .field{margin:.4cqw 0;font-size:1.05cqw;color:#c6f3be}
+.settings-console .field select,.settings-console .field input:not([type=range]){margin-top:.25cqw;padding:.28cqw .4cqw;background:#041204;border-color:#2f8a32;color:#e7ffe4;font-size:1.05cqw}
+.settings-console .bindings label{font-size:1cqw;color:#d2f7cb}
+.settings-console .bindings button{padding:.12cqw .35cqw;min-width:3.6cqw;background:#071407;color:#8dff72;border-color:#2c7a30;font-size:1cqw}
+.settings-console .muted{font-size:.9cqw;line-height:1.35;color:#93c48c}
+.settings-console .actions{margin-top:.35cqw;gap:.5cqw}
+.settings-console .actions button{padding:.2cqw .7cqw;font-size:1.05cqw}
 #briefingDetail[hidden]{display:none}
 
 .exit-menu-background{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;filter:brightness(.4);pointer-events:none}

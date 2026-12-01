@@ -12,7 +12,7 @@ const originalMap=new URL('../../../../assets/map/4-5/map4-5.png',import.meta.ur
 // LaserSite destroys genetics-lab when the aim ray hits that building inside 220 m. The mounted 10 s mark remains.
 // Reference video: https://www.youtube.com/watch?v=_XcvTyyTxyw
 // The central basin is a walkable deck. Two rocket towers stand on it, under the two labels. They are not immune, and UNKPA homing stays at the chassis default.
-// Meson detection is a provisional 160 m. The chassis default is 1000 m. The eastern start is outside that range.
+// The three meson towers are union-meson-tower. Detection 160 m is provisional. The chassis default is 1000 m. The eastern start is outside that range.
 // Mark range 220 m is unmeasured. The 10 s hold is the walkthrough line "paint it for 10 seconds", not a measured charge bar.
 // Slot 1 on the assault is twin P2MEC. Hold-fire repeats at the chassis's 0.6 s interval. There is no ion strike.
 // Infantry LaserSite recharge is the unmeasured INFANTRY_LASER_SITE.cooldown. One hit spends the laboratory's remaining health. Other buildings are not in the list.
@@ -20,7 +20,7 @@ const originalMap=new URL('../../../../assets/map/4-5/map4-5.png',import.meta.ur
 const faceWest=-Math.PI/2;
 const faceStart=(point:{x:number;z:number})=>Math.atan2(MAP_4_5_POINTS.start.x-point.x,MAP_4_5_POINTS.start.z-point.z);
 const enemyIff='4502';
-const unionMeson:VehicleOverride={name:'Union Meson Guard Tower',jp:'ユニオン ミーゾン ガードタワー',faction:'union',color:'#8fbcd0',ai:{detection:160}};
+const unionMeson:VehicleOverride={ai:{detection:160}};
 const enemy=(id:string,kind:VehicleKind,point:{x:number;z:number},extra?:{powerSourceId?:string;overrides?:VehicleOverride}):Spawn=>({
  id,kind,...point,yaw:faceStart(point),pilot:true,iff:enemyIff,
  ...(extra?.powerSourceId?{powerSourceId:extra.powerSourceId}:{}),
@@ -76,14 +76,14 @@ export const MISSION_4_5:MissionDefinition={
   {id:'thane',kind:'union-sentry',...MAP_4_5_POINTS.thane,yaw:faceWest,pilot:true,personId:'thane'},
   {id:'wilkins',kind:'union-tactical',...MAP_4_5_POINTS.wilkins,yaw:faceWest,pilot:true,personId:'wilkins'},
   enemy('east-asv','union-asv',MAP_4_5_POINTS.eastAsv),
-  enemy('east-meson','scorp-meson-tower',MAP_4_5_POINTS.eastMeson,{powerSourceId:'union-power',overrides:unionMeson}),
+  enemy('east-meson','union-meson-tower',MAP_4_5_POINTS.eastMeson,{powerSourceId:'union-power',overrides:unionMeson}),
   enemy('east-sentry','union-sentry',MAP_4_5_POINTS.eastSentry),
   enemy('northeast-sentry','union-sentry',MAP_4_5_POINTS.northeastSentry),
-  enemy('northwest-meson','scorp-meson-tower',MAP_4_5_POINTS.northwestMeson,{powerSourceId:'union-power',overrides:unionMeson}),
+  enemy('northwest-meson','union-meson-tower',MAP_4_5_POINTS.northwestMeson,{powerSourceId:'union-power',overrides:unionMeson}),
   enemy('northwest-sentry','union-sentry',MAP_4_5_POINTS.northwestSentry),
   enemy('route-td','union-tactical',MAP_4_5_POINTS.routeTd),
   enemy('route-aip','union-aip',MAP_4_5_POINTS.routeAip),
-  enemy('waypoint-meson','scorp-meson-tower',MAP_4_5_POINTS.waypointMeson,{powerSourceId:'union-power',overrides:unionMeson}),
+  enemy('waypoint-meson','union-meson-tower',MAP_4_5_POINTS.waypointMeson,{powerSourceId:'union-power',overrides:unionMeson}),
   enemy('rocket-north','union-rocket-tower',MAP_4_5_POINTS.rocketNorth),
   enemy('rocket-south','union-rocket-tower',MAP_4_5_POINTS.rocketSouth),
  ],

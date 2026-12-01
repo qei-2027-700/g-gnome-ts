@@ -59,7 +59,7 @@ export const SCORP_TOWER_PALETTE={
 const BASE_VEHICLES = {
   'union-sentry': {
     name:'Union Sentry HAWC',
-    jp:'ユニオン セントリー ホーク',
+    jp:'ユニオン軍 セントリー ホーク',
     faction:'union',
     speed:70,
     shield:35,
@@ -123,7 +123,7 @@ const BASE_VEHICLES = {
   // Manual p.22: Rampage is a separate chassis, not a Sentry paint variant.
   'union-tactical':{
     name:'Union Tactical Defense HAWC',
-    jp:'ユニオン タクティカル ディフェンス ホーク',
+    jp:'ユニオン軍 タクティカル ディフェンス ホーク',
     faction:'union',
     speed:60,
     shield:36,
@@ -264,7 +264,7 @@ const BASE_VEHICLES = {
   // Armor, colors, AI, firing profiles, pooling of twin racks/guns and three passenger seats are provisional.
   'union-asv':{
     name:'Union ASV',
-    jp:'ユニオン軍 アーマード サポート ビークル',
+    jp:'ユニオン軍 アーマードサポートビークル',
     faction:'union',
     speed:72,
     shield:30,
@@ -297,7 +297,7 @@ const BASE_VEHICLES = {
   'scorp-asv':{
     mineDetectorRange:120,
     name:'Scorp ASV',
-    jp:'スコープ軍 アーマード サポート ビークル',
+    jp:'スコープ軍 アーマードサポートビークル',
     faction:'scorp',
     speed:64,
     shield:24,
@@ -441,7 +441,7 @@ const BASE_VEHICLES = {
     hoverHeight:1.8,
     ejectionSeat:true,
     name:'Union Airborne Insurgence Platform',
-    jp:'Union エアーボーン インサージェンス プラットフォーム',
+    jp:'ユニオン軍 エアボーンインサージェンスプラットフォーム',
     faction:'union',
     speed:100,
     shield:30,
@@ -475,7 +475,7 @@ const BASE_VEHICLES = {
     hoverHeight:1.8,
     ejectionSeat:false,
     name:'Merc Airborne Insurgence Platform (Razor)',
-    jp:'メルク軍 エアーボーン インサージェンス プラットフォーム',
+    jp:'メルク軍 エアボーンインサージェンスプラットフォーム',
     faction:'merc',
     speed:103.5,
     shield:18,
@@ -644,14 +644,18 @@ export function pitchDarkenTactical(localY:number,localZ:number){
 export const VEHICLES={...BASE_VEHICLES,
  // The Union card shows a square gray tower with red corner rails and paired rocket racks.
  // Chassis dimensions and combat values remain provisional until measured from gameplay.
- 'union-rocket-tower':{...BASE_VEHICLES['scorp-rocket-tower'],name:'Union Rocket Tower',jp:'ユニオン ロケットタワー',faction:'union',color:'#aeb2ae',
+ 'union-rocket-tower':{...BASE_VEHICLES['scorp-rocket-tower'],name:'Union Rocket Tower',jp:'ユニオン軍 ロケットタワー',faction:'union',color:'#aeb2ae',
   weapons:['TCROCK','TCROCK'],initialAmmo:{TCROCK:120},missileHomingScale:{TCROCK:1.2},
   shape:{hull:{w:5.4,h:9.6,d:5.4,y:-2.4,z:0},cockpit:{w:6.2,h:2.5,d:5.8,y:3.2,z:0},weapon:{w:1.1,h:2.1,d:2.8,x:2.45,y:1.15,z:0},legX:2.8,support:{w:3.4,h:5.6,d:7,y:2.8,z:0}}},
+ // Union meson card: the same square tower, without rocket racks. One roof cannon and a small mid-face block.
+ // GAUS30, external power, armor and the 12 m height stay the Scorp meson provisional values. Depth and the rear are not on the card.
+ 'union-meson-tower':{...BASE_VEHICLES['scorp-meson-tower'],name:'Union Meson Guard Tower',jp:'ユニオン軍 ミーゾン ガードタワー',faction:'union',color:'#aeb2ae',
+  shape:{hull:{w:5.4,h:9.6,d:5.4,y:-2.4,z:0},cockpit:{w:6.2,h:2.5,d:5.8,y:3.2,z:0},weapon:{w:1.35,h:.62,d:1.75,x:0,y:4.17,z:.55},legX:2.8,support:{w:3.4,h:5.6,d:7,y:2.8,z:0}}},
  // Rear view, torso width = 1. Pods are 1.15 wide at x 2.05, so the inner gap is about 2.95. The head sits on the rear top of the dark center. Metres use the 7.9 m card height as a prototype scale.
  'darken-tactical':{...BASE_VEHICLES['merc-tactical'],ejectionSeat:true,name:'Darken Tactical Defense HAWC',jp:'ダーケン軍 タクティカル ディフェンス ホーク',faction:'darken',speed:67.5,shield:50,energy:1500,height:7.9,color:'#a77d26',weapons:['HOMP11','DASY'],weaponIntervals:{HOMP11:.4},initialAmmo:{DASY:200},gait:{...BASE_VEHICLES['merc-tactical'].gait,lean:0},shape:{hull:{w:1.05,h:1.8,d:1.05,y:.4,z:.05},cockpit:{w:.58,h:.46,d:.5,y:1.44,z:-.37},weapon:{w:1.15,h:1.25,d:1.95,x:1.5,y:.7,z:.35},legX:1.5,legHip:DARKEN_TACTICAL_HIP_Y,leg:{w:1.15,h:3.5,d:3.4,y:1.75,z:.85}}},
- 'darken-asv':{...BASE_VEHICLES['union-asv'],name:'Darken ASV',jp:'ダーケン軍 ASV',faction:'darken',color:'#a6522b'},
- 'darken-aip':{...BASE_VEHICLES['merc-aip'],ejectionSeat:true,name:'Darken AIP',jp:'ダーケン軍 AIP',faction:'darken',speed:95,color:'#a6522b'},
- 'scorp-aip':{...BASE_VEHICLES['merc-aip'],ejectionSeat:true,name:'Scorp AIP',jp:'スコープ軍 AIP',faction:'scorp',speed:90,color:'#548565'},
+ 'darken-asv':{...BASE_VEHICLES['union-asv'],name:'Darken ASV',jp:'ダーケン軍 アーマードサポートビークル',faction:'darken',color:'#a6522b'},
+ 'darken-aip':{...BASE_VEHICLES['merc-aip'],ejectionSeat:true,name:'Darken AIP',jp:'ダーケン軍 エアボーンインサージェンスプラットフォーム',faction:'darken',speed:95,color:'#a6522b'},
+ 'scorp-aip':{...BASE_VEHICLES['merc-aip'],ejectionSeat:true,name:'Scorp AIP',jp:'スコープ軍 エアボーンインサージェンスプラットフォーム',faction:'scorp',speed:90,color:'#548565'},
  // Manual p.32: Scorpion speed, shield, energy and height. Armor is not on the card and stays the provisional 160.
  // Hull, canopy and gun origins drop by (8.6-7.9)*0.6 so the photo-matched body stays on the legs.
  'scorp-assault':{...BASE_VEHICLES['merc-assault'],ejectionSeat:true,name:'Scorp Assault HAWC',jp:'スコープ軍 アサルト ホーク',faction:'scorp',speed:30,shield:72,energy:1900,height:8.6,color:'#4b795e',weapons:['zWASP','LRIP','VISOM','SREM'],weaponIntervals:{LRIP:.5},initialAmmo:{zWASP:1000,VISOM:20,SREM:80},ai:{...BASE_VEHICLES['merc-assault'].ai,detection:450},

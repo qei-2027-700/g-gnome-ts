@@ -967,7 +967,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     }else this.aimBy(yaw);
     this.lookBy(-y*profile.mousePerPixel*sensitivity);
   }
-  private isMesonTower(unit:Unit){return unit.kind==='merc-meson-tower'||unit.kind==='scorp-meson-tower';}
+  private isMesonTower(unit:Unit){return unit.kind==='merc-meson-tower'||unit.kind==='scorp-meson-tower'||unit.kind==='union-meson-tower';}
   private clampPlayerPitch(value:number){return Math.max(this.mounted&&this.isMesonTower(this.mounted)?MESON_TOWER_DOWN_PITCH_LIMIT:-1.2,Math.min(.8,value));}
   lookBy(delta:number){if(this.passenger)return;const missile=this.guidedMissile;if(missile)steerMissile(missile,0,delta);else this.pitch=this.clampPlayerPitch(this.pitch+delta);}
   get eyeHeight(){if(this.insideFacility)return this.insideFacility.height*.65;if(this.passenger)return this.passenger.spec.height*.9;return this.mounted?this.mounted.hoverHeight+((this.mounted.kind==='union-sentry'||this.mounted.kind==='merc-assault')?this.mounted.spec.height*.6+VEHICLE_SHAPES[this.mounted.kind].cockpit.y+.15:this.mounted.spec.height*.81):(this.flight?.altitude??this.deckAt(this.human.x,this.human.z))+(this.prone?.7:this.kneeling?1.15:1.7);}
@@ -976,6 +976,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
   targetElevation(unit:SelectionTarget){return Math.atan2(targetHeight(unit)-this.eyeHeight,distance(unit,this.player));}
   get activeWaypoint(){return this.mission.waypoints.find(w=>w.id===this.selectedWaypoint)??null;}
   cycleWaypoint(){if(this.passenger)return this.activeWaypoint;const index=this.mission.waypoints.findIndex(w=>w.id===this.selectedWaypoint);this.selectedWaypoint=this.mission.waypoints[index+1]?.id??null;return this.activeWaypoint;}
+  private guideReachedWaypoint(id:number){if(this.selectedWaypoint!==id)return;const next=this.mission.waypoints[this.mission.waypoints.findIndex(w=>w.id===id)+1];if(!next)return;this.selectedWaypoint=next.id;return next.id;}
   get combatTargets():CombatTarget[]{return [...this.units,...this.soldiers.filter(s=>!isEmbarked(s))];}
   get selectionTargets():SelectionTarget[]{return [...this.combatTargets,...this.facilities];}
   get target(){return this.selectionTargets.find(u=>u.id===this.selected&&u.alive&&u!==this.mounted)??null;}
@@ -1111,7 +1112,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     return {x:from.x+(to.x-from.x)*first,y:from.y+(to.y-from.y)*first,z:from.z+(to.z-from.z)*first};
   }
   private sentryMuzzle(unit:Unit,weapon:string,fallback:Point3):Point3{
-    if(unit.kind==='merc-meson-tower'||unit.kind==='scorp-meson-tower'){const mount=VEHICLE_SHAPES[unit.kind].weapon,forward=mount.z+mount.d/2,pitch=unit===this.mounted?this.pitch:unit.aimPitch;return {x:unit.x+Math.sin(unit.aim)*Math.cos(pitch)*forward,y:unit.spec.height*.6+mount.y+Math.sin(pitch)*forward,z:unit.z+Math.cos(unit.aim)*Math.cos(pitch)*forward};}
+    if(unit.kind==='merc-meson-tower'||unit.kind==='scorp-meson-tower'||unit.kind==='union-meson-tower'){const mount=VEHICLE_SHAPES[unit.kind].weapon,forward=mount.z+mount.d/2,pitch=unit===this.mounted?this.pitch:unit.aimPitch;return {x:unit.x+Math.sin(unit.aim)*Math.cos(pitch)*forward,y:unit.spec.height*.6+mount.y+Math.sin(pitch)*forward,z:unit.z+Math.cos(unit.aim)*Math.cos(pitch)*forward};}
     if(unit.kind!=='union-sentry')return fallback;
     const mount=VEHICLE_SHAPES['union-sentry'].weapon,forward=mount.z+mount.d/2+.61;
     return {x:unit.x+Math.sin(unit.yaw)*forward,y:unit.spec.height*.6+mount.y-.17,z:unit.z+Math.cos(unit.yaw)*forward};
@@ -1596,7 +1597,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     if(this.passenger){if(!this.units.includes(this.passenger)||!this.passenger.alive)this.exitPassenger();else{this.human={x:this.passenger.x,z:this.passenger.z};this.speed=this.passenger.speed;}}
     for(const soldier of this.soldiers)if(soldier.passengerOf){const carrier=this.units.find(u=>u.id===soldier.passengerOf);if(carrier?.alive){soldier.x=carrier.x;soldier.z=carrier.z;}else if(carrier)this.exitPassenger(soldier);else soldier.passengerOf=undefined;}
     for(const soldier of this.soldiers)if(soldier.driverOf&&soldier.alive){const carrier=this.units.find(u=>u.id===soldier.driverOf);if(carrier?.alive&&carrier.pilot){soldier.x=carrier.x;soldier.z=carrier.z;soldier.iff=carrier.iff;}else{soldier.driverOf=undefined;soldier.flight=carrier?.spec.ejectionSeat===false?null:this.launchFrom(carrier?.spec.height??3,soldier.yaw,carrier?.x??soldier.x,carrier?.z??soldier.z);}}
-    for(const waypoint of this.mission.waypoints)if(distance(this.player,waypoint)<waypoint.radius){if(!this.reachedWaypoints.has(waypoint.id)){this.reachedWaypoints.add(waypoint.id);this.waypoint=true;this.emit({type:'waypoint',text:String(waypoint.id)});}this.collectSupply(waypoint.id);}
+    for(const waypoint of this.mission.waypoints)if(distance(this.player,waypoint)<waypoint.radius){if(!this.reachedWaypoints.has(waypoint.id)){this.reachedWaypoints.add(waypoint.id);this.waypoint=true;const next=this.guideReachedWaypoint(waypoint.id);this.emit({type:'waypoint',text:next===undefined?undefined:String(next)});}this.collectSupply(waypoint.id);}
     this.tickRendezvous();
     if(u&&u===this.mounted&&u.alive){const level=Math.min(...PARTS.map(part=>u.parts[part]))<=PART_DAMAGE_THRESHOLDS.critical?2:u.shield<u.spec.shield*.25?1:0,raised=level>this.warningLevel;if(raised)this.warningLevel=level;if(raised&&level===2)this.emit({type:'warning',unit:u,text:'ダメージクリティカル'});else if(this.pendingDamageWarning===u)this.emit({type:'warning',unit:u,text:'ダメージ'});else if(raised)this.emit({type:'warning',unit:u,text:'シールド低下、減速してください'});}this.pendingDamageWarning=null;
     this.tickFacilityMarks(dt,input);

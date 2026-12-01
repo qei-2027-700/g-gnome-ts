@@ -21,7 +21,7 @@ export const MISSION_2_2:MissionDefinition={
   {id:'bridge-reinforcement',kind:'merc-sentry',...P.bridgeReinforcement,yaw:1.2,pilot:true},
   {id:'west-rocket',kind:'scorp-rocket-tower',...P.westRocket,yaw:1.2,pilot:true,overrides:{name:'Merc Rocket Tower',jp:'マーグ軍 ロケットタワー',faction:'merc',color:'#727c8c'}},
   {id:'latlon-assault',kind:'merc-assault',...P.latlonAssault,yaw:1.2,pilot:true},
-  {id:'latlon-asv',kind:'union-asv',...P.latlonAsv,yaw:1.2,pilot:true,overrides:{name:'Merc ASV',jp:'マーグ軍 ASV',faction:'merc',color:'#727c8c'}},
+  {id:'latlon-asv',kind:'union-asv',...P.latlonAsv,yaw:1.2,pilot:true,overrides:{name:'Merc ASV',jp:'マーグ軍 アーマードサポートビークル',faction:'merc',color:'#727c8c'}},
   {id:'north-guard-tower',kind:'merc-meson-tower',...P.northGuardTower,pilot:false},
  ],
  companions:[{personId:'kylie',unitId:'kylie-sentry',key:'F2',name:{ja:'キリー',en:'Kylie'}}],

@@ -46,7 +46,7 @@ test('charge changes reach for every laser except GAUS30, whose charge changes d
  }
 });
 test('both Meson guard towers fire GAUS30 to fixed range with charge-scaled damage',()=>{
- for(const kind of ['merc-meson-tower','scorp-meson-tower','union-meson-tower'] as const)for(const charge of [0,.5,1]){
+ for(const kind of ['merc-meson-tower','darken-meson-tower','scorp-meson-tower','union-meson-tower'] as const)for(const charge of [0,.5,1]){
   const s=mounted(kind),tower=s.mounted!,target=makeUnit('target','merc-aip',0,100,false);s.units=[tower,target];s.mission.base=undefined;s.mission.rocks=[];s.mission.terrain.cliffs=[];s.mission.terrain.peaks=[];tower.laserCharge=charge;
   assert.equal(s.weaponRange(1),s.weapons.lasers.GAUS30.range);
   s.fire(1);const beam=s.missiles.find(p=>p.weapon==='GAUS30')!;
@@ -385,7 +385,7 @@ test('GAUS30 near misses infantry without the vehicle hit padding but direct sho
 
 test('Meson towers can select and hit targets across their extended GAUS30 range',()=>{
  assert.equal(LASERS.GAUS30.range,1000);assert.equal(LASERS.GAUS30.speed,180);
- for(const kind of ['merc-meson-tower','scorp-meson-tower','union-meson-tower'] as const)assert.equal(makeUnit('tower',kind,0,0).spec.ai.detection,1000);
+ for(const kind of ['merc-meson-tower','darken-meson-tower','scorp-meson-tower','union-meson-tower'] as const)assert.equal(makeUnit('tower',kind,0,0).spec.ai.detection,1000);
  const s=mounted('merc-meson-tower'),tower=s.mounted!;s.mission={...s.mission,rocks:[],base:undefined,terrain:{...s.mission.terrain,cliffs:[]}};s.facilities=[];
  const target=makeUnit('far-target','merc-meson-tower',tower.x,tower.z+900,true,{ai:{detection:0}});target.iff='enemy';s.units.push(target);s.pitch=s.targetElevation(target);
  assert.equal(s.selectInCrosshair(),target);s.clearTarget();s.fire(1);

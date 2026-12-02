@@ -265,7 +265,7 @@ export function buildVehicleModel(scene:Scene,u:Unit,material:(name:string,hex:s
       box('scorp-meson-cannon',weapon.w,weapon.h,weapon.d,0,0,weapon.z,trim,cannon,'leftWeapon');
       box('scorp-meson-cannon-band',weapon.w+.1,weapon.h+.1,.7,0,0,weapon.z+1,accent,cannon,'leftWeapon');
       box('scorp-meson-muzzle',weapon.w,weapon.h,.12,0,0,weapon.z+weapon.d/2+.06,dark,cannon,'leftWeapon');
-    }else if(u.kind==='merc-meson-tower'){
+    }else if(u.kind==='merc-meson-tower'||u.kind==='darken-meson-tower'){
       const {hull,cockpit,roof,weapon,gunHousing,support}=VEHICLE_SHAPES['merc-meson-tower'];
       const metal=material(`${u.id}-meson-metal`,MERC_MESON_PALETTE.metal),rim=material(`${u.id}-meson-rim`,MERC_MESON_PALETTE.rim),red=material(`${u.id}-meson-red`,MERC_MESON_PALETTE.red);
       metal.diffuseTexture=mesonWeatheredArmor(scene);shell.diffuseTexture=mesonWeatheredArmor(scene,true);dark.diffuseColor=color(MERC_MESON_PALETTE.dark);
@@ -1023,7 +1023,7 @@ export class World {
     if(e.type==='shot'&&e.from&&e.to){
       const unit=e.unit,rig=unit?this.rigs.get(unit.id):undefined;
       if(rig)rig.recoil=unit?.spec.category==='tower'?0:1;
-      if(e.weapon==='GAUS30'&&unit===this.sim.mounted&&unit?.kind==='merc-meson-tower'&&this.mode===0&&!this.sim.guidedMissile&&this.completionTime===null)this.mesonCockpitJet(unit.id);
+      if(e.weapon==='GAUS30'&&unit===this.sim.mounted&&(unit?.kind==='merc-meson-tower'||unit?.kind==='darken-meson-tower')&&this.mode===0&&!this.sim.guidedMissile&&this.completionTime===null)this.mesonCockpitJet(unit.id);
       if(unit===this.sim.mounted&&unit?.spec.category!=='tower')this.kick=e.projectileId!==undefined?.09:.035;
       const infantryRifle=e.weapon==='PRIF44',dasy=e.weapon==='DASY',laserSite=e.weapon==='LaserSite';
       if(infantryRifle&&e.projectileId===undefined&&!e.unit&&!e.soldier&&this.mode===0&&!this.sim.mounted){
@@ -1037,7 +1037,7 @@ export class World {
       const machineGun=!!unit&&['FLECH','DASY','zWASP'].includes(e.weapon??'');
       if(machineGun&&rig&&!e.position){const index=unit!.spec.weapons.indexOf(e.weapon as import('../content/weapons.ts').VehicleWeapon),part=index%2===0?'leftWeapon':'rightWeapon',barrel=rig.parts[part].meshes.find(mesh=>mesh.name==='barrel');if(barrel){barrel.computeWorldMatrix(true);const tip=barrel.getBoundingInfo().boundingBox.maximum;from=Vector3.TransformCoordinates(new Vector3(0,0,tip.z),barrel.getWorldMatrix());}}
       const flash=MeshBuilder.CreateSphere('muzzle-flash',{diameter:e.weapon==='GAUS30'?.6:e.weapon==='GAUS20'?.25:infantryRifle?(e.soldier?.18:.055):e.projectileId!==undefined?1.2:.7,segments:5},this.scene);
-      if(e.weapon==='GAUS30'&&unit?.kind==='merc-meson-tower')flash.metadata={mesonMuzzleOwner:unit.id};
+      if(e.weapon==='GAUS30'&&(unit?.kind==='merc-meson-tower'||unit?.kind==='darken-meson-tower'))flash.metadata={mesonMuzzleOwner:unit.id};
       const muzzleTint=e.weapon==='LRIP'?GREEN_LASER:isYellowLaser(e.weapon)?diamondLaserColor(e.weapon):dasy?RED_LASER:laserSite?'#7dff6a':infantryRifle?'#ff3020':'#ffda83';
       flash.position.copyFrom(from);flash.material=(e.weapon==='GAUS30'||e.weapon==='GAUS20')?this.gausMaterial(e.weapon):this.fxMaterial(isYellowLaser(e.weapon)?laserMaterialName(muzzleTint):dasy?'dasy-muzzle':infantryRifle?'rifle-muzzle':'muzzle',muzzleTint,true);this.addEffect(flash,e.weapon==='GAUS30'?.14:.09,'flash');
       if(e.projectileId===undefined){
@@ -1077,7 +1077,7 @@ export class World {
           const localCamera=Vector3.TransformCoordinates(this.camera.position,Matrix.Invert(rig.root.computeWorldMatrix(true)));
           // Rotate the ribbon around its flight axis so external views see its face.
           rig.flame.rotation.z=Math.atan2(-localCamera.x,localCamera.y);
-          const nearOwnJet=this.mode===0&&this.completionTime===null&&!this.sim.guidedMissile&&this.sim.mounted?.kind==='merc-meson-tower'&&missile.owner===this.sim.mounted.id&&Vector3.Distance(this.camera.position,rig.root.position)<24;rig.root.setEnabled(!nearOwnJet);
+          const nearOwnJet=this.mode===0&&this.completionTime===null&&!this.sim.guidedMissile&&(this.sim.mounted?.kind==='merc-meson-tower'||this.sim.mounted?.kind==='darken-meson-tower')&&missile.owner===this.sim.mounted.id&&Vector3.Distance(this.camera.position,rig.root.position)<24;rig.root.setEnabled(!nearOwnJet);
           const distance=Vector3.Distance(this.camera.position,rig.root.position),width=distance*2*Math.tan(this.camera.fov/2)*3/this.engine.getHardwareScalingLevel()/Math.max(1,this.engine.getRenderHeight());
           rig.flame.scaling.x=Math.max(1,width/GAUS30_BEAM_WIDTH);
         }

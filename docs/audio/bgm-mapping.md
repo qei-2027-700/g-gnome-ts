@@ -5,7 +5,7 @@
 - 対象：曲目、ミッション内の複数曲、切り替わる場面と再生条件
 - 状態：ユーザー指定のMerc領域・Scorp領域・3-3・1-1の開始曲と戦闘開始曲を登録。1-1は開始時と敵Sentry HAWCとの戦闘開始時の曲を区別する。3-3開始曲とUnion MarchのMP3を配置し、自動再生と搭乗時の切り替えを実装。他の音源ファイル、正式曲名、その他の再生・切り替え条件は未確認
 - 記録日：2026-10-22
-- 更新日：2026-11-19
+- 更新日：2026-12-01
 - 関連：[1-1](../missions/mission-1-1.md)、[音の制作方針](mission-controls-and-audio.md)、[設定](../gameplay/settings.md)、[原作資料](../reference/sources-and-macos.md)
 
 ## 1ミッションに複数曲を対応させる
@@ -35,7 +35,7 @@
 | `bgm-sheridan` | Track 11: Sheridan（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長121.173秒・3-5では出撃時からファイル全体をループ（原作位置は未確認） | [動画](https://www.youtube.com/watch?v=ckEY6gEo_2A) |
 | `bgm-merc-ambush` | Track 13: Merc Ambush（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長55.168秒・用途未指定 | [動画](https://www.youtube.com/watch?v=1JM8Vrm8TX8) |
 | `bgm-undercover-operations` | Track 14: Undercover Operations（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長110.827秒・用途未指定 | [動画](https://www.youtube.com/watch?v=TxUlQ-EEK1o) |
-| `bgm-betrayal` | Track 16: Betrayal（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長201.301秒・用途未指定 | [動画](https://www.youtube.com/watch?v=uWpTUXuLG_g) |
+| `bgm-betrayal` | Track 16: Betrayal（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長201.301秒・1-4では出撃時からファイル全体をループ（原作位置は未確認） | [動画](https://www.youtube.com/watch?v=uWpTUXuLG_g) |
 | `bgm-defeated` | Track 18: Defeated（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長26.958秒・3-5ではイオン砲アナウンスの2秒前からファイル全体をループ（原作位置は未確認） | [動画](https://www.youtube.com/watch?v=4XJIibD6gr8) |
 | `bgm-crossing-the-war-zone` | Track 19: Crossing the War Zone（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長140.224秒・3-2では出撃時からファイル全体をループ（原作位置は未確認） | [動画](https://www.youtube.com/watch?v=BROWgPMUPDg) |
 | `bgm-passenger` | Track 20: Passenger（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長64.939秒・他者が操縦するHAWCまたはScorp ASVへの同乗時はファイル全体をループ（原作位置は未確認） | [動画](https://www.youtube.com/watch?v=icXcc3u4Po4) |
@@ -73,6 +73,7 @@
 | 3-3・敵Scorp ASV搭乗後 | 対象機`scorp-asv`へプレイヤーが操縦者として搭乗 | `bgm-union-march` | 任務の中断・終了で停止 | ユーザー指定の曲。ファイル全体をループし、再搭乗では再生位置を維持 |
 | 2-6・ミーゾンタワー防衛 | 出撃直後 | `bgm-fighting-on-the-tundra` | 任務の中断・終了で停止 | 2-6にもBGMを流すという追加指定により接続。開始直後からファイル全体をループする設定は実装上の仮設定。原作条件は未照合 |
 | 1-5 Rescue!・出撃 | 出撃時 | `bgm-mission-1-1-sentry-combat` | 未確認 | 実装済み。1-1の敵Sentry戦闘曲と同じ音源を、待機なしで再生する |
+| 1-4・出撃 | 出撃時 | `bgm-betrayal` | 途中で別の曲へ変わる。切り替え条件は未指定 | ユーザー指定（2026-12-01）。音源は [betrayal-uWpTUXuLG_g.mp3](../../assets/audio/bgm/betrayal-uWpTUXuLG_g.mp3)。待機なし。ファイル全体のループは仮設定。投稿動画の題であり正式曲名ではない。途中の曲はまだ接続していない |
 | 3-1・開始 | 出撃時 | `bgm-credits` | 奪ったScorp ASVの操縦席で、広場の両軍6機の進軍がすべて始まったとき Union March へ一度切り替える | ユーザー指定（2026-11-12、後の指定、2026-11-13に広場の切り替えを追加）。既存の Credits を待機なしでループする。偵察の無線は `afterRadio` には結び付けていない。シェリダンの無線はまだない |
 | 3-1・広場の両軍が戦闘に入ったあと | `recon-asv`の操縦者であり、広場のScorp 3機とUnion 3機の進軍がすべて始まったとき | `bgm-union-march` | 未確認 | ユーザー指定（2026-11-13）。既存の Union March。搭乗だけ、または徒歩で広場へ近づいただけでは切り替えない。進軍開始は仮の220mで、6機のいずれかへの接近で6機とも始まる。ループはファイル全体の仮設定 |
 | 3-1・シェリダンの無線のあと | シェリダンの無線の再生が終わったとき | `bgm-mission-1-1-sentry-combat` | 未確認 | ユーザー指定（2026-11-12、先の指定）。1-5 Rescue! と同じ音源。切り替え前の曲は、後の指定で Credits になった。台詞と任務内の位置は未指定。共通の `bgm.afterRadio` で切り替えられる。3-1の定義には、無線が未配置のためまだ書いていない |
@@ -251,7 +252,7 @@ Merc Sentry HAWKがプレイヤーを初めて視認した時点で開始曲か�
 
 ## 未配置曲の残り（2026-11-18）
 
-ユーザー指定により、同じ再生リストで残っていた5曲を取得した。投稿動画の題を仮名にし、原作の正式曲名や再生場面にはしていない。Defeated は 3-5 のイオン砲アナウンスの2秒前、Crossing the War Zone は 3-2 の出撃曲、Passenger は他者が操縦するHAWCまたはScorp ASVへの同乗時の曲として接続した。ほかの2曲は任務へ未接続。検査ログは `.artifacts/bgm-rest-20261118/`。形式・全長・デコードの確認であり、ブラウザ再生や聴感の確認ではない。
+ユーザー指定により、同じ再生リストで残っていた5曲を取得した。投稿動画の題を仮名にし、原作の正式曲名や再生場面にはしていない。Defeated は 3-5 のイオン砲アナウンスの2秒前、Crossing the War Zone は 3-2 の出撃曲、Passenger は他者が操縦するHAWCまたはScorp ASVへの同乗時の曲、Betrayal は 1-4 の出撃曲として接続した。Undercover Operations は任務へ未接続。検査ログは `.artifacts/bgm-rest-20261118/`。形式・全長・デコードの確認であり、ブラウザ再生や聴感の確認ではない。
 
 | 曲ID | 配置先 | 全長 | バイト数 | SHA-256 |
 | --- | --- | --- | ---: | --- |

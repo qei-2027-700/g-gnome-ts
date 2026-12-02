@@ -260,7 +260,7 @@ test('minefield discovery uses female voice two for the Japanese warning, suppor
 async function musicFixture(check:(audio:GameAudio,tracks:any[])=>Promise<void>,availableNext=true){
  const {MISSION_3_3}=await import('../content/missions/mission-3-3.ts');const previous=Object.getOwnPropertyDescriptor(globalThis,'Audio'),tracks:any[]=[];
  class Music{src:string;loop=false;volume=1;paused=true;currentTime=0;plays=0;fail=false;defer:(()=>Promise<void>)|null=null;constructor(src:string){this.src=src;tracks.push(this);}pause(){this.paused=true;}play(){this.plays++;this.paused=false;return this.defer?this.defer():this.fail?Promise.reject(new Error('Playback blocked')):Promise.resolve();}}
- try{Object.defineProperty(globalThis,'Audio',{configurable:true,value:Music});const audio=new GameAudio(defaults(),{'bgm-mission-1-1-start':'mission-1-1-start.mp3','bgm-mission-1-1-sentry-combat':availableNext?'sentry-combat.mp3':null,'bgm-mission-3-3':'start.mp3','bgm-fighting-on-the-tundra':'tundra.mp3','bgm-snow-maze':'snow-maze.mp3','bgm-credits':'credits.mp3','bgm-union-march':availableNext?'union-march.mp3':null,'bgm-crossing-the-war-zone':'crossing-the-war-zone.mp3','bgm-sheridan':'sheridan.mp3','bgm-defeated':availableNext?'defeated.mp3':null,'bgm-barren-landscape':'barren-landscape.mp3','bgm-merc-region':availableNext?'merc-region.mp3':null,'bgm-sneaking-in':'sneaking-in.mp3','bgm-rescuing-kylie':'rescuing-kylie.mp3','bgm-infiltrating-darken-territory':availableNext?'infiltrating-darken-territory.mp3':null,'bgm-passenger':availableNext?'passenger.mp3':null});audio.beginMissionMusic(MISSION_3_3);await check(audio,tracks);}
+ try{Object.defineProperty(globalThis,'Audio',{configurable:true,value:Music});const audio=new GameAudio(defaults(),{'bgm-mission-1-1-start':'mission-1-1-start.mp3','bgm-mission-1-1-sentry-combat':availableNext?'sentry-combat.mp3':null,'bgm-mission-3-3':'start.mp3','bgm-fighting-on-the-tundra':'tundra.mp3','bgm-snow-maze':'snow-maze.mp3','bgm-credits':'credits.mp3','bgm-union-march':availableNext?'union-march.mp3':null,'bgm-crossing-the-war-zone':'crossing-the-war-zone.mp3','bgm-sheridan':'sheridan.mp3','bgm-defeated':availableNext?'defeated.mp3':null,'bgm-barren-landscape':'barren-landscape.mp3','bgm-merc-region':availableNext?'merc-region.mp3':null,'bgm-sneaking-in':'sneaking-in.mp3','bgm-rescuing-kylie':'rescuing-kylie.mp3','bgm-infiltrating-darken-territory':availableNext?'infiltrating-darken-territory.mp3':null,'bgm-passenger':availableNext?'passenger.mp3':null,'bgm-betrayal':'betrayal.mp3'});audio.beginMissionMusic(MISSION_3_3);await check(audio,tracks);}
  finally{if(previous)Object.defineProperty(globalThis,'Audio',previous);else Reflect.deleteProperty(globalThis,'Audio');}
 }
 test('3-3 music starts once at three simulation seconds, loops, preserves position across pause and follows music volume',async()=>{
@@ -413,6 +413,19 @@ test('3-4 plays Sneaking In at launch, loops, resumes and restarts on retry',asy
   audio.resume();await Promise.resolve();assert.equal(tracks[0].currentTime,6);assert.equal(tracks[0].paused,false);
   audio.beginMissionMusic(MISSION_3_4);assert.equal(tracks[0].paused,true);audio.updateMissionMusic(0,false);await Promise.resolve();assert.equal(tracks.at(-1).src,'sneaking-in.mp3');assert.equal(tracks.at(-1).currentTime,0);
   audio.resetMissionMusic();assert.equal(tracks.at(-1).paused,true);assert.equal(audio.music,null);
+ });
+});
+test('1-4 plays Betrayal at launch, holds its position while paused and restarts on retry',async()=>{
+ const {MISSION_1_4}=await import('../content/missions/mission-1-4.ts');
+ await musicFixture(async(audio,tracks)=>{
+  assert.deepEqual(MISSION_1_4.bgm,{start:{trackId:'bgm-betrayal',delay:0}});
+  audio.beginMissionMusic(MISSION_1_4);audio.updateMissionMusic(0,false);await Promise.resolve();
+  assert.equal(tracks.length,1);assert.equal(tracks[0].src,'betrayal.mp3');assert.equal(tracks[0].loop,true);assert.equal(tracks[0].paused,false);assert.equal(tracks[0].volume,audio.settings.music);
+  audio.updateMissionMusic(2,false);assert.equal(tracks.length,1);assert.equal(tracks[0].plays,1);
+  tracks[0].currentTime=4;audio.updateMissionMusic(3,true);assert.equal(tracks[0].paused,true);
+  audio.resume();await Promise.resolve();assert.equal(tracks[0].currentTime,4);assert.equal(tracks[0].paused,false);
+  audio.beginMissionMusic(MISSION_1_4);assert.equal(tracks[0].paused,true);audio.updateMissionMusic(0,false);await Promise.resolve();
+  assert.equal(tracks.at(-1).src,'betrayal.mp3');assert.equal(tracks.at(-1).currentTime,0);
  });
 });
 test('1-5 plays the assigned combat BGM at launch and stops it when the mission ends',async()=>{

@@ -8,7 +8,7 @@ import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder.js';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
-import {VEHICLES,resolveVehicle,type Faction,type VehicleKind} from '../content/vehicles.ts';
+import {VEHICLES,resolveVehicle,type Faction,type VehicleKind,type VehicleOverride} from '../content/vehicles.ts';
 import {LASERS,MACHINE_GUNS,MISSILES,INFANTRY_WEAPONS} from '../content/weapons.ts';
 import {MISSIONS,type MissionDefinition} from '../content/missions/index.ts';
 import {FACILITY_NAMES,type FacilityType} from '../simulation/facilities.ts';
@@ -18,7 +18,7 @@ import {buildGunTracer,buildLaserProjectile,buildRocketProjectile,buildSoldierMo
 
 export type LabCategory='vehicles'|'structures'|'personnel'|'weapons';
 export type LabState={category:LabCategory;faction:Faction;index:number};
-export type LabItem={id:string;name:string;category:LabCategory;faction:Faction;kind?:VehicleKind;facilityType?:FacilityType;building?:NonNullable<MissionDefinition['base']>['buildings'][number];weapon?:string};
+export type LabItem={id:string;name:string;category:LabCategory;faction:Faction;kind?:VehicleKind;overrides?:VehicleOverride;facilityType?:FacilityType;building?:NonNullable<MissionDefinition['base']>['buildings'][number];weapon?:string};
 export const LAB_CATEGORIES:LabCategory[]=['vehicles','structures','personnel','weapons'];
 export const LAB_FACTIONS:Faction[]=['darken','union','merc','scorp'];
 export const LAB_INITIAL:LabState={category:'vehicles',faction:'darken',index:0};
@@ -32,12 +32,24 @@ const referenceByVehicle:Partial<Record<VehicleKind,string>>={
  'union-meson-tower':'docs/reference/vehicles/union-meson-tower/README.md',
  'scorp-rocket-tower':'docs/reference/vehicles/scorp-rocket-tower/README.md',
  'scorp-meson-tower':'docs/reference/vehicles/scorp-meson-tower/README.md',
+ 'darken-meson-tower':'docs/reference/vehicles/darken-meson-tower/README.md',
 };
 const repoUrl='https://github.com/qei-2027-700/g-gnome-ts/blob/main/';
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 
 const labStructureKind=(kind:VehicleKind)=>VEHICLES[kind].category==='tower';
 const labVehicleItem=(kind:VehicleKind,category:LabCategory,faction:Faction):LabItem=>({id:kind,name:VEHICLES[kind].name,category,faction,kind});
+function labPaintedTowers(faction:Faction):LabItem[]{
+ const seen=new Set<string>(),items:LabItem[]=[];
+ for(const mission of MISSIONS)for(const unit of mission.units){
+  const chassis=VEHICLES[unit.kind];if(chassis.category!=='tower')continue;
+  const paint=unit.overrides;if(!paint?.faction||paint.faction===chassis.faction||paint.faction!==faction)continue;
+  const name=paint.name??chassis.name,key=`${unit.kind}:${name}:${paint.color??''}`;if(seen.has(key))continue;seen.add(key);
+  const overrides:VehicleOverride={name,faction:paint.faction};if(paint.jp)overrides.jp=paint.jp;if(paint.color)overrides.color=paint.color;
+  items.push({id:`${faction}-${unit.kind}-${(paint.color??'field').replace('#','')}`,name,category:'structures',faction,kind:unit.kind,overrides});
+ }
+ return items;
+}
 export function labItems(category:LabCategory,faction:Faction):LabItem[]{
  if(category==='vehicles')return (Object.keys(VEHICLES) as VehicleKind[]).filter(kind=>VEHICLES[kind].faction===faction&&!labStructureKind(kind)).map(kind=>labVehicleItem(kind,'vehicles',faction));
  if(category==='structures'){
@@ -49,6 +61,7 @@ export function labItems(category:LabCategory,faction:Faction):LabItem[]{
   }
   // Towers and pop-up turrets stay vehicle models. LAB lists them with structures.
   for(const kind of Object.keys(VEHICLES) as VehicleKind[])if(VEHICLES[kind].faction===faction&&labStructureKind(kind))items.push(labVehicleItem(kind,'structures',faction));
+  items.push(...labPaintedTowers(faction));
   return items;
  }
  if(category==='personnel')return [{id:`${faction}-soldier`,name:`${faction.toUpperCase()} Infantry`,category,faction}];
@@ -76,7 +89,7 @@ export function labCallout(item:LabItem|undefined){
  if(item?.category==='personnel'){const speech=LAB_SOLDIER_SPEECH[item.faction];return {ja:speech.ja,en:speech.en,voice:'young' as const};}
  if(item?.weapon){const speech=LAB_WEAPON_SPEECH[item.weapon];if(speech)return {ja:speech.ja,en:speech.en,voice:'young' as const};return;}
  if(!item?.kind&&item?.category!=='structures')return;
- if(item.kind){const spec=resolveVehicle(item.kind);return {ja:spec.jp,en:spec.name,voice:spec.voice};}
+ if(item.kind){const spec=resolveVehicle(item.kind,item.overrides);return {ja:spec.jp,en:spec.name,voice:spec.voice};}
  return {ja:item.name,en:item.name,voice:item.facilityType==='mine-control'?'solemn' as const:'young' as const};
 }
 export function labAnnouncement(previousId:string|undefined,item:LabItem|undefined,entered:boolean){
@@ -85,9 +98,9 @@ export function labAnnouncement(previousId:string|undefined,item:LabItem|undefin
  return callout;
 }
 export function labMove(state:LabState,step:number):LabState{const count=labItems(state.category,state.faction).length;return {...state,index:count?(state.index+step+count)%count:0};}
-const LAB_YAW_RATE=1.5,LAB_WALK_RATE=2.4,LAB_WALK_RUN=.72;
+const LAB_YAW_RATE=.75,LAB_WALK_RATE=2.4,LAB_WALK_RUN=.72;
 export function labMotion(item:LabItem|undefined){
- if(item?.kind){const spec=resolveVehicle(item.kind);if(spec.category==='tower')return {turn:false,walk:false};if(item.category!=='structures')return {turn:true,walk:spec.category!=='hovercraft'&&!item.kind.endsWith('-asv')};}
+ if(item?.kind){const spec=resolveVehicle(item.kind);if(spec.category==='tower'||item.category==='structures')return {turn:true,walk:false};return {turn:true,walk:spec.category!=='hovercraft'&&!item.kind.endsWith('-asv')};}
  if(item?.category==='structures')return {turn:true,walk:false};
  return {turn:false,walk:false};
 }
@@ -97,7 +110,7 @@ export function hasWeaponPreview(weapon:string){return weapon in LASERS||weapon 
 const line=(label:string,value:string)=>`<p><span>${escape(label)}:</span> ${escape(value)}</p>`;
 function details(item:LabItem,locale:'ja'|'en'){
  const ja=locale==='ja',rows:string[]=[];
- if(item.kind){const spec=resolveVehicle(item.kind);
+ if(item.kind){const spec=resolveVehicle(item.kind,item.overrides);
   rows.push(line('Class',spec.category??(item.kind.endsWith('-asv')?'ASV':'HAWC')),line('Max Speed',`${spec.speed} km/h`),line('Shield Strength',String(spec.shield)),line('Energy Reservoir',String(spec.energy)),line('Height',`${spec.height} m`));
   rows.push(`<p class="lab-armament"><span>Armament:</span></p><ul>${spec.weapons.map(weapon=>`<li>${escape(weapon)}</li>`).join('')||'<li>—</li>'}</ul>`);
  }
@@ -140,7 +153,7 @@ export class LabViewer {
   const material=(name:string,hex:string,glow=false)=>{const m=new StandardMaterial(name,this.scene);m.diffuseColor=Color3.FromHexString(hex);m.specularColor=new Color3(.08,.08,.08);if(glow)m.emissiveColor=m.diffuseColor.clone();return m;};
   let root:TransformNode|undefined;
   this.motion=labMotion(item);this.kind=item.kind;
-  if(item.kind){this.vehicle=buildVehicleModel(this.scene,makeUnit('lab-vehicle',item.kind,0,0,false),material);root=this.vehicle.root;}
+  if(item.kind){this.vehicle=buildVehicleModel(this.scene,makeUnit('lab-vehicle',item.kind,0,0,false,item.overrides),material);root=this.vehicle.root;}
   else if(item.building){const building={...item.building,x:0,z:0,id:'lab-facility'};makeBase(this.scene,{...mission,base:{name:'LAB',faction:item.faction,x:0,z:0,width:building.width,depth:building.depth,buildings:[building]},minefields:[]});root=this.scene.getTransformNodeByName('facility-lab-facility')??undefined;}
   else if(item.category==='personnel')root=buildSoldierModel(this.scene,'lab-soldier',false,item.faction,item.faction,material).root;
   else if(item.weapon){const weapon=item.weapon;root=new TransformNode('lab-projectile',this.scene);

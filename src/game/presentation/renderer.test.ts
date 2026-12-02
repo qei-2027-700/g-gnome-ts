@@ -11,6 +11,7 @@ import {MISSION_3_2} from '../content/missions/mission-3-2.ts';
 import {MISSION_3_5} from '../content/missions/mission-3-5.ts';
 import {MAP_3_5_POINTS} from '../content/missions/mission-3-5-map.ts';
 import {MISSION_3_1} from '../content/missions/mission-3-1.ts';
+import {MAP_1_4_CLIFFS,MAP_1_4_OPENING_CLIFF} from '../content/missions/mission-1-4-map.ts';
 import {VEHICLE_SHAPES} from '../content/vehicle-shapes.ts';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
 import {boulderColor} from './landscape.ts';
@@ -1335,6 +1336,21 @@ test('a thin cliff is the same box from both width edges and shares one texture'
    mountain.computeWorldMatrix(true);const {minimumWorld:a,maximumWorld:b}=mountain.getBoundingInfo().boundingBox;
    assert.ok(b.x<=-sim.mission.terrain.halfWidth||a.x>=sim.mission.terrain.halfWidth||a.z>=sim.mission.terrain.maxZ||b.z<=sim.mission.terrain.minZ,'decorative mountain remains outside the playable field');
   }
+ }finally{engine.dispose();}
+});
+
+test('a traced 1-4 ridge is the same box on the ground as its collision rectangle',()=>{
+ const cliff=MAP_1_4_CLIFFS.find(item=>item.id===MAP_1_4_OPENING_CLIFF)!;
+ const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4});
+ try{
+  const sim=new Simulation();sim.units=[];sim.mission.base=undefined;sim.mission.rocks=[];
+  sim.mission.terrain={...sim.mission.terrain,ridgeStyle:'rocky',biome:'desert',peaks:[],cliffs:[cliff]};
+  const world=new World({} as HTMLCanvasElement,sim,engine);world.update(0);
+  const mesh=world.scene.getMeshByName(cliff.id)!;mesh.computeWorldMatrix(true);
+  const bounds=mesh.getBoundingInfo().boundingBox;
+  assert.ok(Math.abs(bounds.minimumWorld.x-(cliff.x-cliff.width/2))<1e-3&&Math.abs(bounds.maximumWorld.x-(cliff.x+cliff.width/2))<1e-3);
+  assert.ok(Math.abs(bounds.minimumWorld.y)<1e-3&&Math.abs(bounds.maximumWorld.y-cliff.height)<1e-3);
+  assert.ok(Math.abs(bounds.minimumWorld.z-(cliff.z-cliff.depth/2))<1e-3&&Math.abs(bounds.maximumWorld.z-(cliff.z+cliff.depth/2))<1e-3);
  }finally{engine.dispose();}
 });
 

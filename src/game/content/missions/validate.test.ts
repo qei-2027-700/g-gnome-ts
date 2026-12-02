@@ -114,6 +114,12 @@ test('infantry sorties reject a missing source facility and invalid timing',()=>
  const mission=structuredClone(MISSION_3_3);mission.infantrySorties=[{id:'bad-sortie',facilityId:'missing-room',vehicleKind:'scorp-asv',range:0,count:0,delay:-1,interval:0}];const errors=validateMissions([mission]).join('\n');assert.ok(errors.includes('missing-room'));assert.ok(errors.includes('invalid count or timing'));
 });
 
+test('1-4 board-facility requires a facility that exists',async()=>{
+ const {MISSION_1_4}=await import('./mission-1-4.ts');const mission=structuredClone(MISSION_1_4);
+ mission.objectives=[{id:'enter',type:'board-facility',facilityId:'missing-latlon',label:{ja:'入る',en:'Enter'}}];
+ assert.ok(validateMissions([mission]).some(error=>error.includes('missing-latlon')));
+});
+
 test('4-2 occupation and garrison references are validated',async()=>{
  const {MISSION_4_2}=await import('./mission-4-2.ts');const mission=structuredClone(MISSION_4_2);mission.garrison=['missing-guard'];mission.objectives=[{id:'board',type:'board-unit',unitId:'missing-tower',label:{ja:'搭乗',en:'Board'}}];
  const errors=validateMissions([mission]).join('\n');assert.ok(errors.includes('missing-guard'));assert.ok(errors.includes('missing-tower'));

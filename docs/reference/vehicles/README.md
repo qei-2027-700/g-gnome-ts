@@ -20,6 +20,7 @@
 | [merc-aip/](merc-aip/README.md) | Merc AIP（Razor）の緑の菱形・低空浮遊とMerc Cruiser（WidowMaker）の資料 |
 | [union-aip/](union-aip/README.md) | 3-2の機内・背面画像と4-2の電力プラント攻撃。性能は試作値 |
 | [merc-meson-tower/](merc-meson-tower/README.md) | Mercミーゾンタワーのマニュアル・ユーザー画像による外観と周辺配置・GAUS30・共通の給電と生存脱出 |
+| [darken-meson-tower/](darken-meson-tower/README.md) | ダーケンのミーゾン・ガードタワー。性能と外観メッシュはMerc塔の仮値。色は `#a6522b` |
 | [scorp-meson-tower/](scorp-meson-tower/README.md) | 4-2開始画面のScorpミーゾン・ガードタワー。緑・青緑の胴体と斜めの支持材。Merc側とは別外観 |
 | [scorp-rocket-tower/](scorp-rocket-tower/README.md) | Scorpロケットタワーの接写 |
 | [union-rocket-tower/](union-rocket-tower/README.md) | Unionロケットタワーの正面カードと機内画像 |

@@ -9,6 +9,8 @@ import {VEHICLES} from '../content/vehicles.ts';
 import {makeUnit} from '../simulation/simulation.ts';
 import {LAB_INITIAL,LAB_FACTIONS,labAnnouncement,labCallout,labIdleYaw,labItems,labMotion,labMove,labSelection,labMarkup,hasWeaponPreview} from './lab.ts';
 import {resolveVehicle} from '../content/vehicles.ts';
+import {MISSIONS} from '../content/missions/index.ts';
+import {makeBase} from './base.ts';
 import {buildVehicleModel,buildSoldierModel,buildLaserProjectile,buildRocketProjectile,buildGunTracer,poseHawkWalk} from './renderer.ts';
 
 test('LAB lists every defined chassis, including those absent from the selected mission',()=>{
@@ -20,6 +22,18 @@ test('LAB lists every defined chassis, including those absent from the selected 
  assert.deepEqual(new Set(structureChassis),new Set(towers));
  assert.ok(vehicleKinds.every(kind=>VEHICLES[kind].category!=='tower'));
  assert.ok(labItems('structures','scorp').some(item=>item.kind==='scorp-popup-turret'));
+ assert.ok(labItems('structures','merc').some(item=>item.kind==='merc-meson-tower'));
+ assert.ok(labItems('structures','union').some(item=>item.kind==='union-rocket-tower')&&labItems('structures','union').some(item=>item.kind==='union-meson-tower'));
+ const darkenRocket=labItems('structures','darken').find(item=>item.name==='Darken Rocket Tower');
+ const darkenMeson=labItems('structures','darken').find(item=>item.kind==='darken-meson-tower');
+ const mercRocket=labItems('structures','merc').find(item=>item.name==='Merc Rocket Tower');
+ const mesonFactions=(Object.keys(VEHICLES) as (keyof typeof VEHICLES)[]).filter(kind=>kind.endsWith('-meson-tower')).map(kind=>VEHICLES[kind].faction).sort();
+ assert.deepEqual(mesonFactions,['darken','merc','scorp','union']);
+ assert.equal(darkenRocket?.kind,'scorp-rocket-tower');assert.equal(darkenRocket?.overrides?.color,'#a6522b');
+ assert.equal(darkenMeson?.name,'Darken Meson Guard Tower');assert.equal(darkenMeson?.overrides,undefined);
+ assert.equal(mercRocket?.kind,'scorp-rocket-tower');assert.equal(mercRocket?.overrides?.color,'#727c8c');
+ assert.equal(labItems('vehicles','darken').some(item=>item.name==='Darken Rocket Tower'),false);
+ assert.equal(labItems('structures','scorp').filter(item=>item.kind==='scorp-rocket-tower').length,1);
  assert.ok(labItems('weapons','merc').some(item=>item.weapon==='GAUS30'));
  const state={...LAB_INITIAL,index:labItems('vehicles','darken').length-1};
  assert.equal(labMove(state,1).index,0);
@@ -72,16 +86,42 @@ test('LAB announces a vehicle or building only when the selection changes, using
  assert.deepEqual(labMotion(labItems('vehicles','union').find(item=>item.kind==='union-aip')),{turn:true,walk:false});
  assert.deepEqual(labMotion(labItems('vehicles','merc').find(item=>item.kind==='merc-aip')),{turn:true,walk:false});
  assert.deepEqual(labMotion(labItems('vehicles','scorp').find(item=>item.kind==='scorp-asv')),{turn:true,walk:false});
- assert.deepEqual(labMotion(labItems('structures','merc').find(item=>item.kind==='merc-meson-tower')),{turn:false,walk:false});
- assert.deepEqual(labMotion(labItems('structures','scorp').find(item=>item.kind==='scorp-popup-turret')),{turn:false,walk:false});
+ assert.deepEqual(labMotion(labItems('structures','merc').find(item=>item.kind==='merc-meson-tower')),{turn:true,walk:false});
+ assert.deepEqual(labMotion(labItems('structures','scorp').find(item=>item.kind==='scorp-popup-turret')),{turn:true,walk:false});
+ assert.equal(labCallout(labItems('structures','darken').find(item=>item.name==='Darken Rocket Tower'))?.ja,'ダーケン軍 ロケットタワー');
+ assert.equal(labCallout(labItems('structures','merc').find(item=>item.name==='Merc Rocket Tower'))?.ja,'マーグ軍 ロケットタワー');
  assert.deepEqual(labMotion(labItems('structures','scorp').find(item=>item.building)),{turn:true,walk:false});
  assert.deepEqual(labMotion(labItems('personnel','union')[0]),{turn:false,walk:false});
  assert.deepEqual(labMotion(labItems('weapons','darken')[0]),{turn:false,walk:false});
  assert.equal(labIdleYaw(0),0);
  const step=labIdleYaw(1);
- assert.ok(step>0);
+ assert.equal(step,.75);
  assert.ok(Math.abs(labIdleYaw(2)-step*2)<1e-9);
  assert.ok(labIdleYaw(Math.PI*2/step)>=Math.PI*2-1e-6);
+});
+
+test('LAB facility previews yaw around the exhibit root',()=>{
+ const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:16});
+ const mission=MISSIONS[0];
+ const buildings=LAB_FACTIONS.flatMap(faction=>labItems('structures',faction).filter(item=>item.building));
+ assert.ok(buildings.length>0);
+ for(const item of buildings){
+  const scene=new Scene(engine);
+  const building={...item.building!,x:0,z:0,id:'lab-facility'};
+  makeBase(scene,{...mission,base:{name:'LAB',faction:item.faction,x:0,z:0,width:building.width,depth:building.depth,buildings:[building]},minefields:[]});
+  const root=scene.getTransformNodeByName('facility-lab-facility');
+  assert.ok(root,item.id);
+  const child=root.getChildMeshes(false)[0];
+  assert.ok(child,`${item.id} mesh`);
+  child.computeWorldMatrix(true);
+  const before=child.getBoundingInfo().boundingBox.vectorsWorld[0]!.clone();
+  root.rotation.y=labIdleYaw(1);
+  child.computeWorldMatrix(true);
+  const after=child.getBoundingInfo().boundingBox.vectorsWorld[0]!;
+  assert.ok(Math.hypot(after.x-before.x,after.z-before.z)>.05,`${item.id} yaw`);
+  scene.dispose();
+ }
+ engine.dispose();
 });
 
 test('LAB uses the same vehicle and soldier mesh builders as the battlefield',()=>{

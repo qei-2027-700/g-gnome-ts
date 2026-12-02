@@ -21,7 +21,7 @@ export const MISSION_1_5:MissionDefinition={
   {id:'bridge-td',kind:'darken-tactical',x:-512,z:-18,yaw:Math.PI/2,pilot:true},
   {id:'control-sentry',kind:'darken-sentry',x:-572,z:-78,yaw:Math.PI/2,pilot:true},
   {id:'bridge-sentry',kind:'darken-sentry',x:-176,z:114,yaw:0,pilot:true},
-  {id:'meson-tower',kind:'merc-meson-tower',x:-476,z:-18,yaw:.2,pilot:true,powerSourceId:'darken-power',overrides:{name:'Darken Meson Guard Tower',jp:'ダーケン軍 ミーゾン・ガードタワー',faction:'darken',color:'#a6522b'}},
+  {id:'meson-tower',kind:'darken-meson-tower',x:-476,z:-18,yaw:.2,pilot:true,powerSourceId:'darken-power'},
  ],
  assaults:[{unitId:'rocket-tower',targetId:'player-td',startAt:7}],
  personnel:[{personId:'kylie',x:-296,z:-222}],

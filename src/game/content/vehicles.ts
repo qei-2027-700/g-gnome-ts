@@ -651,6 +651,8 @@ export const VEHICLES={...BASE_VEHICLES,
  // GAUS30, external power, armor and the 12 m height stay the Scorp meson provisional values. Depth and the rear are not on the card.
  'union-meson-tower':{...BASE_VEHICLES['scorp-meson-tower'],name:'Union Meson Guard Tower',jp:'ユニオン軍 ミーゾン ガードタワー',faction:'union',color:'#aeb2ae',
   shape:{hull:{w:5.4,h:9.6,d:5.4,y:-2.4,z:0},cockpit:{w:6.2,h:2.5,d:5.8,y:3.2,z:0},weapon:{w:1.35,h:.62,d:1.75,x:0,y:4.17,z:.55},legX:2.8,support:{w:3.4,h:5.6,d:7,y:2.8,z:0}}},
+ // Four meson towers: merc, darken, scorp, union. Darken stats and the exterior mesh stay the Merc provisional values until a Darken card is measured.
+ 'darken-meson-tower':{...BASE_VEHICLES['merc-meson-tower'],name:'Darken Meson Guard Tower',jp:'ダーケン軍 ミーゾン・ガードタワー',faction:'darken',color:'#a6522b'},
  // Rear view, torso width = 1. Pods are 1.15 wide at x 2.05, so the inner gap is about 2.95. The head sits on the rear top of the dark center. Metres use the 7.9 m card height as a prototype scale.
  'darken-tactical':{...BASE_VEHICLES['merc-tactical'],ejectionSeat:true,name:'Darken Tactical Defense HAWC',jp:'ダーケン軍 タクティカル ディフェンス ホーク',faction:'darken',speed:67.5,shield:50,energy:1500,height:7.9,color:'#a77d26',weapons:['HOMP11','DASY'],weaponIntervals:{HOMP11:.4},initialAmmo:{DASY:200},gait:{...BASE_VEHICLES['merc-tactical'].gait,lean:0},shape:{hull:{w:1.05,h:1.8,d:1.05,y:.4,z:.05},cockpit:{w:.58,h:.46,d:.5,y:1.44,z:-.37},weapon:{w:1.15,h:1.25,d:1.95,x:1.5,y:.7,z:.35},legX:1.5,legHip:DARKEN_TACTICAL_HIP_Y,leg:{w:1.15,h:3.5,d:3.4,y:1.75,z:.85}}},
  'darken-asv':{...BASE_VEHICLES['union-asv'],name:'Darken ASV',jp:'ダーケン軍 アーマードサポートビークル',faction:'darken',color:'#a6522b'},

@@ -15,6 +15,9 @@ import {MAP_4_5_DECK_HEIGHT,MAP_4_5_POINTS,MAP_4_5_SOURCE,map45PixelToWorld} fro
 import {buildingContact,peakSegmentContact} from './battlefield.ts';
 import {projectMapImagePoint} from '../presentation/mission-map.ts';
 import {MISSION_1_5} from '../content/missions/mission-1-5.ts';
+import {MISSION_1_4} from '../content/missions/mission-1-4.ts';
+import {MAP_1_4_CLIFFS,MAP_1_4_OPENING_CLIFF,MAP_1_4_POINTS,MAP_1_4_SAMPLES,map14PixelToWorld} from '../content/missions/mission-1-4-map.ts';
+import {buildingClearance} from './parts.ts';
 import {MISSION_3_4} from '../content/missions/mission-3-4.ts';
 import {MAP_3_4_POINTS,map34PixelToWorld} from '../content/missions/mission-3-4-map.ts';
 import {MISSION_3_5} from '../content/missions/mission-3-5.ts';
@@ -2149,4 +2152,79 @@ test('mission data selects optional enemy vehicles and towers by difficulty',()=
   assert.ok(s.units.some(unit=>unit.id===mission.assignedUnitId));
  }
  assert.equal(mission.units.filter(unit=>unit.difficulties).length,2,'the source mission stays reusable at every difficulty');
+});
+const insideCliff=(point:{x:number;z:number})=>MAP_1_4_CLIFFS.some(cliff=>Math.abs(point.x-cliff.x)<cliff.width/2&&Math.abs(point.z-cliff.z)<cliff.depth/2);
+test('1-4 traces the bright ridges and places the Latlon west of center',()=>{
+ const mission=MISSION_1_4,s=new Simulation('Easy',mission),player=s.mounted!;
+ assert.equal(player.kind,'union-tactical');assert.equal(player.spec.faction,'union');assert.equal(s.iff,'2620');assert.equal(player.iff,'2620');
+ assert.equal(mission.playerFaction,'union');assert.equal(mission.initialYaw,Math.PI);assert.equal(mission.completionEnabled,true);
+ assert.equal(mission.assaults,undefined);assert.equal(mission.radioTriggers,undefined);assert.deepEqual(mission.bgm,{start:{trackId:'bgm-betrayal',delay:0}});
+ assert.equal(mission.objectives.length,1);assert.equal(mission.objectives[0]!.type,'board-facility');
+ assert.equal(mission.briefingPresentation?.entries.length,mission.objectives.length);
+ assert.deepEqual(mission.player,MAP_1_4_POINTS.start);assert.deepEqual({x:player.x,z:player.z},MAP_1_4_POINTS.start);
+ const ahead=(point:{x:number;z:number})=>(point.x-player.x)*Math.sin(player.yaw)+(point.z-player.z)*Math.cos(player.yaw);
+ const opening=mission.terrain.cliffs!.find(cliff=>cliff.id===MAP_1_4_OPENING_CLIFF)!;
+ assert.ok(ahead(opening)>0,'the traced ridge south of the start fills the opening view');
+ assert.equal(mission.terrain.cliffs!.length,182);
+ assert.ok(insideCliff(MAP_1_4_SAMPLES.bright),'a bright sample sits on a cliff');
+ assert.equal(insideCliff(MAP_1_4_SAMPLES.valley),false);
+ assert.deepEqual(MAP_1_4_POINTS.greenDot,map14PixelToWorld(501,398));
+ const latlon=s.facilities.find(f=>f.id==='darken-latlon')!,shield=s.facilities.find(f=>f.id==='darken-shield')!,power=s.facilities.find(f=>f.id==='darken-power')!;
+ assert.equal(latlon.facilityType,'comm-array');assert.equal(latlon.boardable,true);assert.equal(latlon.faction,'darken');
+ assert.ok(latlon.x<0&&Math.abs(latlon.z)<40,'the Latlon stands west of center');
+ assert.ok(Math.hypot(latlon.x-MAP_1_4_POINTS.greenDot.x,latlon.z-MAP_1_4_POINTS.greenDot.z)<8,'the Latlon sits on the green-dot cell');
+ assert.ok(shield.x<latlon.x&&shield.z<latlon.z,'the shield generator is southwest of the Latlon');
+ assert.equal(shield.facilityType,'shield-generator');assert.equal(shield.boardable,false);assert.equal(power.facilityType,'power-plant');
+ const preview=mission.briefingPresentation!.mapPreview!,dot=projectMapImagePoint(preview,MAP_1_4_POINTS.greenDot)!,mark=projectMapImagePoint(preview,latlon)!;
+ assert.ok(Math.abs(dot.x-(501-366)/540)<1e-6&&Math.abs(dot.y-(398-124)/540)<1e-6);
+ assert.ok(Math.abs(mark.x-dot.x)<8/540&&Math.abs(mark.y-dot.y)<8/540);
+ for(const id of ['base-meson','base-sentry','spare-td']){
+  const unit=s.units.find(u=>u.id===id)!;
+  assert.ok(Math.hypot(unit.x-latlon.x,unit.z-latlon.z)<110,`${id} stays near the Latlon`);
+  assert.equal(insideCliff(unit),false);
+ }
+ assert.equal(s.units.find(u=>u.id==='spare-td')!.pilot,false);assert.equal(s.units.find(u=>u.id==='spare-td')!.spec.faction,'darken');
+ assert.equal(s.units.find(u=>u.id==='base-meson')!.kind,'darken-meson-tower');
+ assert.equal(mission.units.find(u=>u.id==='base-meson')!.powerSourceId,'darken-power');
+ const rocket=s.units.find(u=>u.id==='shield-rocket')!,guard=s.units.find(u=>u.id==='shield-sentry')!;
+ assert.equal(rocket.kind,'scorp-rocket-tower');assert.equal(rocket.spec.faction,'darken');assert.equal(rocket.iff,'6707');
+ assert.ok(Math.hypot(rocket.x-shield.x,rocket.z-shield.z)<100&&Math.hypot(guard.x-shield.x,guard.z-shield.z)<100);
+ assert.equal(insideCliff(latlon),false);assert.equal(insideCliff(shield),false);assert.equal(insideCliff(power),false);
+ const pad=buildingClearance(player)*2,boxes=mission.terrain.cliffs!.map(cliff=>({x:cliff.x,z:cliff.z,width:cliff.width+pad,depth:cliff.depth+pad}));
+ assert.ok(allyRoute(player,MAP_1_4_SAMPLES.valley,mission.terrain,[],boxes),'a route reaches the valley beside the Latlon');
+ assert.ok(allyRoute(player,{x:shield.x+shield.width/2+16,z:shield.z},mission.terrain,[],boxes),'a route reaches the ground beside the shield generator');
+});
+test('1-4 entry waits for the shield generator and entering the Latlon wins',()=>{
+ const blocked=new Simulation('Easy',MISSION_1_4),comm=blocked.facilities.find(f=>f.id==='darken-latlon')!,generator=blocked.facilities.find(f=>f.id==='darken-shield')!;
+ blocked.eject('ground');for(const unit of blocked.units)unit.pilot=false;blocked.human={x:comm.x+comm.width/2+1,z:comm.z};
+ assert.equal(blocked.board(),false);assert.equal(blocked.entryBlockReason,'generator');
+ blocked.tick(1/60,idle);assert.equal(blocked.objectiveStates[0]!.done,false);assert.equal(blocked.status,'running');
+ const ruined=new Simulation('Easy',MISSION_1_4),array=ruined.facilities.find(f=>f.id==='darken-latlon')!;
+ ruined.damageFacility(array,array.health,{x:array.x,y:2,z:array.z});ruined.tick(1/60,idle);
+ assert.equal(ruined.objectiveStates[0]!.done,false);assert.equal(ruined.status,'running');
+ blocked.damageFacility(generator,generator.health,{x:generator.x,y:1,z:generator.z});
+ assert.equal(blocked.board(),true);assert.equal(blocked.insideFacility?.id,'darken-latlon');
+ assert.equal(blocked.objectiveStates[0]!.done,true);assert.equal(blocked.status,'running');
+ blocked.tick(1/60,idle);assert.equal(blocked.status,'won');
+ blocked.eject('ground');assert.equal(blocked.objectiveStates[0]!.done,true);
+ assert.equal(new Simulation('Easy',MISSION_1_4).objectiveStates[0]!.done,false);
+});
+test('1-4 opening ridge stops the Union TD on the traced face',()=>{
+ const s=new Simulation('Easy',MISSION_1_4),player=s.mounted!,cliff=s.mission.terrain.cliffs!.find(c=>c.id===MAP_1_4_OPENING_CLIFF)!;
+ s.units=[player];const clearance=buildingClearance(player);
+ player.x=-24;player.z=cliff.z+cliff.depth/2+clearance+12;player.yaw=Math.PI;s.human={x:player.x,z:player.z};
+ s.move(player,Math.PI,40);
+ const gap=player.z-(cliff.z+cliff.depth/2);
+ assert.ok(gap>=clearance-1e-6,`crossed the face by ${clearance-gap}`);
+ assert.ok(gap<clearance+.2,`stopped ${gap-clearance} m short of the face`);
+});
+test('1-4 ticks stay short while a sentry closes through the ridges',()=>{
+ const s=new Simulation('Easy',MISSION_1_4),sentry=s.units.find(u=>u.id==='base-sentry')!,player=s.mounted!;
+ player.shield=1e6;player.armor=1e6;
+ let worst=0;const quiet=performance.now();s.tick(1/60,idle);worst=performance.now()-quiet;
+ player.x=MAP_1_4_SAMPLES.valley.x;player.z=MAP_1_4_SAMPLES.valley.z;s.human={x:player.x,z:player.z};
+ s.damage(sentry,1);
+ for(let i=0;i<60;i++){const t=performance.now();s.tick(1/60,idle);worst=Math.max(worst,performance.now()-t);}
+ assert.equal(sentry.alert,true);
+ assert.ok(worst<250,`tick took ${worst.toFixed(0)}ms`);
 });

@@ -40,7 +40,7 @@
 | [audio/bgm/sheridan-ckEY6gEo_2A.mp3](audio/bgm/sheridan-ckEY6gEo_2A.mp3) | 投稿動画の Track 11: Sheridan。3-5の出撃時から再生し、イオン砲アナウンスの2秒前に Defeated へ切り替える。[出典と検査値](../docs/audio/bgm-mapping.md#未配置曲の前半2026-11-18) |
 | [audio/bgm/merc-ambush-1JM8Vrm8TX8.mp3](audio/bgm/merc-ambush-1JM8Vrm8TX8.mp3) | 投稿動画の Track 13: Merc Ambush。任務へは未接続。[出典と検査値](../docs/audio/bgm-mapping.md#未配置曲の前半2026-11-18) |
 | [audio/bgm/undercover-operations-TxUlQ-EEK1o.mp3](audio/bgm/undercover-operations-TxUlQ-EEK1o.mp3) | 投稿動画の Track 14: Undercover Operations。任務へは未接続。[出典と検査値](../docs/audio/bgm-mapping.md#未配置曲の残り2026-11-18) |
-| [audio/bgm/betrayal-uWpTUXuLG_g.mp3](audio/bgm/betrayal-uWpTUXuLG_g.mp3) | 投稿動画の Track 16: Betrayal。任務へは未接続。[出典と検査値](../docs/audio/bgm-mapping.md#未配置曲の残り2026-11-18) |
+| [audio/bgm/betrayal-uWpTUXuLG_g.mp3](audio/bgm/betrayal-uWpTUXuLG_g.mp3) | 投稿動画の Track 16: Betrayal。1-4の出撃時から再生する。途中の切り替えは未接続。[出典と検査値](../docs/audio/bgm-mapping.md#未配置曲の残り2026-11-18) |
 | [audio/bgm/defeated-4XJIibD6gr8.mp3](audio/bgm/defeated-4XJIibD6gr8.mp3) | 投稿動画の Track 18: Defeated。3-5でイオン砲アナウンスの2秒前から再生する。[出典と検査値](../docs/audio/bgm-mapping.md#未配置曲の残り2026-11-18) |
 | [audio/bgm/crossing-the-war-zone-BROWgPMUPDg.mp3](audio/bgm/crossing-the-war-zone-BROWgPMUPDg.mp3) | 投稿動画の Track 19: Crossing the War Zone。3-2の出撃時から再生し、シェリダンの遭遇無線のあと戦闘曲へ切り替える。[出典と検査値](../docs/audio/bgm-mapping.md#未配置曲の残り2026-11-18) |
 | [audio/bgm/passenger-icXcc3u4Po4.mp3](audio/bgm/passenger-icXcc3u4Po4.mp3) | 投稿動画の Track 20: Passenger。他者が操縦するHAWCまたはScorp ASVへプレイヤーが同乗したときに再生する。[出典と検査値](../docs/audio/bgm-mapping.md#未配置曲の残り2026-11-18) |

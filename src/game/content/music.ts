@@ -22,8 +22,9 @@ export const BGM_ASSETS:Readonly<Record<string,string|null>>={
  // Track 11: Sheridan. Plays at the 3-5 launch. The upload title is not an official name.
  'bgm-sheridan':new URL('../../../assets/audio/bgm/sheridan-ckEY6gEo_2A.mp3',import.meta.url).href,
  'bgm-merc-ambush':new URL('../../../assets/audio/bgm/merc-ambush-1JM8Vrm8TX8.mp3',import.meta.url).href,
- // Upload titles only. Acquired 2026-11-18. Not wired, except Defeated (3-5 ion cue), Crossing the War Zone (3-2 start) and Passenger (ride-along in a piloted HAWC or Scorp ASV).
+ // Upload titles only. Acquired 2026-11-18. Undercover Operations stays unwired. Defeated is the 3-5 ion cue, Crossing the War Zone the 3-2 start, and Passenger the ride-along in a piloted HAWC or Scorp ASV.
  'bgm-undercover-operations':new URL('../../../assets/audio/bgm/undercover-operations-TxUlQ-EEK1o.mp3',import.meta.url).href,
+ // Track 16: Betrayal. Plays at the 1-4 launch. The upload title is not an official name. A later switch is not wired.
  'bgm-betrayal':new URL('../../../assets/audio/bgm/betrayal-uWpTUXuLG_g.mp3',import.meta.url).href,
  // Track 18: Defeated. Plays two seconds before the 3-5 ion announcement. The upload title is not an official name.
  'bgm-defeated':new URL('../../../assets/audio/bgm/defeated-4XJIibD6gr8.mp3',import.meta.url).href,

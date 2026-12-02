@@ -307,6 +307,7 @@ export class Simulation {
   }
 
   private boardedUnits=new Set<string>();
+  private boardedFacilities=new Set<string>();
   private securedDefenses=new Set<string>();
   private completionStartedAt:number|null=null;
   private personRoutes=new Map<string,{until:number;goal:Vec;route:Vec[]}>();
@@ -349,6 +350,7 @@ export class Simulation {
     if(objective.type==='destroy-facility'||objective.type==='destroy-facility-casualty'){const current=objective.facilityIds.filter(id=>this.facilities.some(f=>f.id===id&&!f.alive)).length,total=objective.facilityIds.length;return {...objective,current,total,done:current===total};}
     if(objective.type==='mark-facility-casualty'){const done=this.completedMarks.has(objective.id),held=this.markHold.get(objective.id)??0;return {...objective,current:done?objective.holdSeconds:Math.min(objective.holdSeconds,Math.floor(held)),total:objective.holdSeconds,done};}
     if(objective.type==='board-unit'){const done=this.boardedUnits.has(objective.unitId);return {...objective,current:Number(done),total:1,done};}
+    if(objective.type==='board-facility'){const done=this.boardedFacilities.has(objective.facilityId);return {...objective,current:Number(done),total:1,done};}
     if(objective.type==='board-player'){const person=this.soldiers.find(s=>s.personId===objective.personId),done=!!person?.alive&&!!this.mounted&&person.passengerOf===this.mounted.id;return {...objective,current:Number(done),total:1,done};}
     if(objective.type==='defend'){const targets=objective.targetIds.map(id=>this.selectionTargets.find(t=>t.id===id&&t.alive));const integrity=Math.min(...targets.map(t=>!t?0:isFacility(t)?this.facilityIntegrity(t):isVehicle(t)?t.armor/t.spec.armor:t.health/35));const total=objective.untilBridgeId?1:objective.requiredKills??objective.attackerIds.length,current=objective.untilBridgeId?Number(this.raisedBridges.has(objective.untilBridgeId)):Math.min(total,objective.attackerIds.filter(id=>this.eliminated(id)).length);return {...objective,current,total,integrity,done:this.securedDefenses.has(objective.id)||total>0&&current===total&&objective.targetIds.every(id=>this.selectionTargets.some(t=>t.id===id&&t.alive))};}
     if(objective.type==='eliminate-count'){const current=Math.min(objective.requiredKills,objective.unitIds.filter(id=>this.eliminated(id)).length);return {...objective,current,total:objective.requiredKills,done:current===objective.requiredKills};}
@@ -710,7 +712,7 @@ export class Simulation {
     this.pendingDamageWarning=null;
   }
   board(allowPassenger=true){if(this.mounted||this.passenger||this.insideFacility||this.flight||this.status!=='running')return false;const u=this.boardingTargets.filter(u=>this.canBoard(u,allowPassenger)).sort((a,b)=>this.entryDistance(a)-this.entryDistance(b))[0];if(!u)return false;this.prone=false;this.kneeling=false;
-    if(isFacility(u)){this.insideFacility=u;u.pilot=true;this.human={x:u.x,z:u.z};this.humanYaw=u.yaw;this.humanVelocity={x:0,z:0};this.pitch=0;this.throttle=0;this.speed=0;this.tracking=false;this.clearTarget();this.syncWarningLevel(null);
+    if(isFacility(u)){this.insideFacility=u;u.pilot=true;this.boardedFacilities.add(u.id);this.human={x:u.x,z:u.z};this.humanYaw=u.yaw;this.humanVelocity={x:0,z:0};this.pitch=0;this.throttle=0;this.speed=0;this.tracking=false;this.clearTarget();this.syncWarningLevel(null);
       const disguise=this.mission.facilityIffDisguise;if(disguise?.facilityId===u.id){this.facilityIffAcquired=true;this.playerIff=disguise.footIff;for(const vehicle of this.units)if(disguise.vehicleIds.includes(vehicle.id)&&vehicle.alive)vehicle.iff=disguise.enemyIff;}
       this.emit({type:'board',facility:u});return true;}
     if(u.pilot){this.footRechargePending.clear();this.humanVelocity={x:0,z:0};this.passenger=u;this.humanVelocity={x:0,z:0};this.setTarget(null);u.passengers.push('player');this.pitch=0;this.throttle=0;this.speed=0;this.tracking=false;this.syncWarningLevel(null);this.emit({type:'board',unit:u});this.applyBoardingOrders(u);return true;}
@@ -967,7 +969,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     }else this.aimBy(yaw);
     this.lookBy(-y*profile.mousePerPixel*sensitivity);
   }
-  private isMesonTower(unit:Unit){return unit.kind==='merc-meson-tower'||unit.kind==='scorp-meson-tower'||unit.kind==='union-meson-tower';}
+  private isMesonTower(unit:Unit){return unit.kind==='merc-meson-tower'||unit.kind==='darken-meson-tower'||unit.kind==='scorp-meson-tower'||unit.kind==='union-meson-tower';}
   private clampPlayerPitch(value:number){return Math.max(this.mounted&&this.isMesonTower(this.mounted)?MESON_TOWER_DOWN_PITCH_LIMIT:-1.2,Math.min(.8,value));}
   lookBy(delta:number){if(this.passenger)return;const missile=this.guidedMissile;if(missile)steerMissile(missile,0,delta);else this.pitch=this.clampPlayerPitch(this.pitch+delta);}
   get eyeHeight(){if(this.insideFacility)return this.insideFacility.height*.65;if(this.passenger)return this.passenger.spec.height*.9;return this.mounted?this.mounted.hoverHeight+((this.mounted.kind==='union-sentry'||this.mounted.kind==='merc-assault')?this.mounted.spec.height*.6+VEHICLE_SHAPES[this.mounted.kind].cockpit.y+.15:this.mounted.spec.height*.81):(this.flight?.altitude??this.deckAt(this.human.x,this.human.z))+(this.prone?.7:this.kneeling?1.15:1.7);}
@@ -1112,7 +1114,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     return {x:from.x+(to.x-from.x)*first,y:from.y+(to.y-from.y)*first,z:from.z+(to.z-from.z)*first};
   }
   private sentryMuzzle(unit:Unit,weapon:string,fallback:Point3):Point3{
-    if(unit.kind==='merc-meson-tower'||unit.kind==='scorp-meson-tower'||unit.kind==='union-meson-tower'){const mount=VEHICLE_SHAPES[unit.kind].weapon,forward=mount.z+mount.d/2,pitch=unit===this.mounted?this.pitch:unit.aimPitch;return {x:unit.x+Math.sin(unit.aim)*Math.cos(pitch)*forward,y:unit.spec.height*.6+mount.y+Math.sin(pitch)*forward,z:unit.z+Math.cos(unit.aim)*Math.cos(pitch)*forward};}
+    if(unit.kind==='merc-meson-tower'||unit.kind==='darken-meson-tower'||unit.kind==='scorp-meson-tower'||unit.kind==='union-meson-tower'){const mount=VEHICLE_SHAPES[unit.kind].weapon,forward=mount.z+mount.d/2,pitch=unit===this.mounted?this.pitch:unit.aimPitch;return {x:unit.x+Math.sin(unit.aim)*Math.cos(pitch)*forward,y:unit.spec.height*.6+mount.y+Math.sin(pitch)*forward,z:unit.z+Math.cos(unit.aim)*Math.cos(pitch)*forward};}
     if(unit.kind!=='union-sentry')return fallback;
     const mount=VEHICLE_SHAPES['union-sentry'].weapon,forward=mount.z+mount.d/2+.61;
     return {x:unit.x+Math.sin(unit.yaw)*forward,y:unit.spec.height*.6+mount.y-.17,z:unit.z+Math.cos(unit.yaw)*forward};

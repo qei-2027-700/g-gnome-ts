@@ -1,5 +1,6 @@
 import {validateMissions} from './validate.ts';
 import {MISSION} from './mission-1-1.ts';
+import {MISSION_1_4} from './mission-1-4.ts';
 import {MISSION_1_5} from './mission-1-5.ts';
 import {MISSION_2_2} from './mission-2-2.ts';
 import {MISSION_2_4} from './mission-2-4.ts';
@@ -13,7 +14,7 @@ import {MISSION_4_2} from './mission-4-2.ts';
 import {MISSION_4_3} from './mission-4-3.ts';
 import {MISSION_4_4} from './mission-4-4.ts';
 import {MISSION_4_5} from './mission-4-5.ts';
-export const MISSIONS=[MISSION,MISSION_1_5,MISSION_2_2,MISSION_2_4,MISSION_2_6,MISSION_3_1,MISSION_3_2,MISSION_3_3,MISSION_3_4,MISSION_3_5,MISSION_4_2,MISSION_4_3,MISSION_4_4,MISSION_4_5] as const;
+export const MISSIONS=[MISSION,MISSION_1_4,MISSION_1_5,MISSION_2_2,MISSION_2_4,MISSION_2_6,MISSION_3_1,MISSION_3_2,MISSION_3_3,MISSION_3_4,MISSION_3_5,MISSION_4_2,MISSION_4_3,MISSION_4_4,MISSION_4_5] as const;
 const errors=validateMissions(MISSIONS);
 if(errors.length)throw new Error(`Invalid mission catalog:\n${errors.join('\n')}`);
 export const DEFAULT_MISSION=MISSION;

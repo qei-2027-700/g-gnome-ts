@@ -98,7 +98,7 @@ const BASE_VEHICLES = {
     armor:84,
     height:6.9,
     passengerCapacity:0,
-    color:'#c68122',
+    color:'#e0b03a',
     weapons:[
       'CHUM',
       'RUPP',
@@ -115,8 +115,8 @@ const BASE_VEHICLES = {
       stopDistance:60,
       missileVolley:2
     },
-    // Prototype metres from the reference views: green launchers flank the head, and the legs are thin posts.
-    shape:{hull:{w:1.05,h:1.45,d:1.1,y:-.22,z:0},cockpit:{w:.7,h:.78,d:.72,y:.85,z:.04},weapon:{w:1.1,h:.58,d:.82,x:.85,y:.85,z:.04},legX:.52,legHip:3.52,leg:{w:.4,h:3.2,d:1.35,y:1.6,z:.05}},
+    // Prototype metres. Height stays 6.9 and legHip stays on the default thigh length. The face fills most of the head; pods sit beside it.
+    shape:{hull:{w:1.7,h:1.55,d:1.35,y:.16,z:.05},cockpit:{w:1.7,h:2.27,d:.95,y:1.345,z:.18},weapon:{w:.95,h:1.22,d:1.55,x:1.72,y:1.51,z:.12},legX:1.18,legHip:3.52,leg:{w:1.15,h:4.85,d:1.25,y:2.4,z:.06}},
     gait:{stride:6.8,lift:.65,lean:.085,bounce:.10},
     drive:{idle:82,rev:65,harmonic:2.1,filter:360,volume:.035,wave:'sine'}
   },

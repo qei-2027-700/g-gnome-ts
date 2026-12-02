@@ -99,11 +99,11 @@ export const aipHoverBob=(time:number,x:number)=>Math.sin(time*22)*.16+Math.sin(
 type SoldierRig={root:TransformNode;upper:TransformNode;legs:TransformNode[];knees:TransformNode[];ankles:TransformNode[];arms:TransformNode[];lastX:number;lastZ:number;phase:number;run:number;direction:number};
 type Destruction={age:number;smokeTimer:number;root:TransformNode;flames:Mesh[]};
 export function buildVehicleModel(scene:Scene,u:Unit,material:(name:string,hex:string,glow?:boolean)=>StandardMaterial):Rig {const spec=u.spec,scorp=u.kind==='scorp-asv',tower=spec.category==='tower';const root=new TransformNode(u.id,scene);const torso=new TransformNode('upper',scene);torso.parent=root;torso.position.y=spec.height*.6;
-    const shell=material(`${u.id}-paint`,spec.color);const dark=material(`${u.id}-joints`,tower?SCORP_TOWER_PALETTE.dark:scorp?SCORP_ASV_PALETTE.black:u.kind==='merc-tactical'?MERC_TACTICAL_PALETTE.black:u.kind==='merc-sentry'?'#090d13':'#343d39');const glow=material(`${u.id}-visor`,tower?SCORP_TOWER_PALETTE.panel:scorp?SCORP_ASV_PALETTE.green:u.kind==='darken-sentry'?'#3f5f9b':u.kind==='merc-tactical'?MERC_TACTICAL_PALETTE.black:u.kind==='merc-sentry'?'#0d1722':'#1b252b');
+    const shell=material(`${u.id}-paint`,spec.color);const dark=material(`${u.id}-joints`,tower?SCORP_TOWER_PALETTE.dark:scorp?SCORP_ASV_PALETTE.black:u.kind==='merc-tactical'?MERC_TACTICAL_PALETTE.black:u.kind==='merc-sentry'?'#090d13':'#343d39');const glow=material(`${u.id}-visor`,tower?SCORP_TOWER_PALETTE.panel:scorp?SCORP_ASV_PALETTE.green:u.kind==='darken-sentry'?'#3d6ad4':u.kind==='merc-tactical'?MERC_TACTICAL_PALETTE.black:u.kind==='merc-sentry'?'#0d1722':'#1b252b');
     const unionTactical=u.kind==='union-tactical',union=u.kind==='union-sentry',merc=u.kind==='merc-sentry',darkenSentry=u.kind==='darken-sentry',scorpSentry=u.kind==='scorp-sentry',scorpTactical=u.kind==='scorp-tactical',darkenTactical=u.kind==='darken-tactical',heavy=u.kind.endsWith('-tactical'),shape=VEHICLE_SHAPES[u.kind];
     if(darkenTactical)torso.position.y=DARKEN_TACTICAL_TORSO_Y;
-    const accent=material(`${u.id}-${heavy?'blue':'red'}-panels`,tower?SCORP_TOWER_PALETTE.ochre:scorp?SCORP_ASV_PALETTE.ochre:unionTactical?'#98463e':darkenTactical?'#b4231c':heavy?MERC_TACTICAL_PALETTE.blue:union?'#983f3b':darkenSentry?'#b97319':'#813c3e');
-    const darkenPod=darkenSentry?material(`${u.id}-green-weapon-pods`,'#385323'):null;
+    const accent=material(`${u.id}-${heavy?'blue':'red'}-panels`,tower?SCORP_TOWER_PALETTE.ochre:scorp?SCORP_ASV_PALETTE.ochre:unionTactical?'#98463e':darkenTactical?'#b4231c':heavy?MERC_TACTICAL_PALETTE.blue:union?'#983f3b':darkenSentry?'#c4472c':'#813c3e');
+    const darkenPod=darkenSentry?material(`${u.id}-green-weapon-pods`,'#4e6a2c'):null;
     const scorpCanopy=scorpSentry?material(`${u.id}-scorp-canopy`,'#3a4d86'):null,scorpChest=scorpSentry?material(`${u.id}-scorp-chest`,'#e0e3e6'):null,scorpArm=scorpSentry?material(`${u.id}-scorp-arm`,'#d4a23a'):null,scorpForearm=scorpSentry?material(`${u.id}-scorp-forearm`,'#9bb5a4'):null,scorpThigh=scorpSentry?material(`${u.id}-scorp-thigh`,'#c47830'):null,scorpShin=scorpSentry?material(`${u.id}-scorp-shin`,'#9bb5a4'):null,scorpFoot=scorpSentry?material(`${u.id}-scorp-foot`,'#f3f0e8'):null;
     const tdSilver=scorpTactical?material(`${u.id}-td-silver`,'#969f9e'):null,tdOrange=scorpTactical?material(`${u.id}-td-orange`,'#b8792d'):null,tdTeal=scorpTactical?material(`${u.id}-td-teal`,'#416f68'):null,tdFoot=scorpTactical?material(`${u.id}-td-foot`,'#d8ded9'):null;
     const tdBlue=scorpTactical?material(`${u.id}-td-blue`,'#5267a9'):null;
@@ -429,7 +429,7 @@ export function buildVehicleModel(scene:Scene,u:Unit,material:(name:string,hex:s
         box('stalker silver chest rail',.1,1.08,.15,side*.4,0,.26,trim,chest,'hull');
         box('stalker gold chest rib',.14,1.05,.18,side*.24,0,.35,shell,chest,'hull');
       }
-    }else if(!scorpSentry)box('hull',hull.w,hull.h,hull.d,0,hull.y,hull.z,shell,torso);
+    }else if(!scorpSentry&&!darkenSentry)box('hull',hull.w,hull.h,hull.d,0,hull.y,hull.z,shell,torso);
     if(heavy&&!darkenTactical&&!scorpTactical){
       if(unionTactical){
         box('rampage low cockpit',cockpit.w,cockpit.h,cockpit.d,0,cockpit.y,cockpit.z,dark,torso,'cockpit');
@@ -503,10 +503,17 @@ export function buildVehicleModel(scene:Scene,u:Unit,material:(name:string,hex:s
         box('scorp shoulder cap',.4,.18,.36,side*hull.w*.4,chestTop-.2,.02,scorpArm!,torso,'hull');
         box('scorp shoulder bridge',1.05,1.05,weapon.d,side*1.42,1.82,weapon.z,scorpArm!,torso,'hull');
       }
+    }else if(darkenSentry){
+      const headTop=cockpit.y+cockpit.h/2,headBot=cockpit.y-cockpit.h/2,chestTop=hull.y+hull.h/2,chestBot=hull.y-hull.h/2;
+      prism('darken crown',.2,.85,.16,.42,headTop-.02,headTop+.26,cockpit.z-.04,shell,torso,'cockpit');
+      prism('cockpit',1.25,cockpit.w,cockpit.d*.62,cockpit.d,headBot,headTop,cockpit.z,shell,torso,'cockpit');
+      prism('visor',1.12,.55,.3,.62,headBot+.08,headTop-.16,.4,glow,torso,'cockpit');
+      prism('hull',hull.w*.78,hull.w,hull.d*.74,hull.d,chestBot,chestTop,hull.z,shell,torso,'hull');
+      box('darken rear plate',hull.w*.68,hull.h*.48,.1,0,hull.y+.18,hull.z-hull.d/2-.04,shell,torso,'hull');
+      box('darken waist',hull.w*.82,.55,hull.d*.72,0,chestBot-.08,.02,shell,torso,'hull');
+      box('darken pelvis',3.05,1.02,1.1,0,3.5,.02,shell,root,'hull');
     }else box('cockpit',cockpit.w,cockpit.h,cockpit.d,0,cockpit.y,cockpit.z,shell,torso);
-    if(darkenSentry)box('darken blue dorsal fin',.34,.9,.4,0,cockpit.y+cockpit.h/2+.4,cockpit.z-.06,glow,torso,'cockpit');
-    if(darkenSentry)box('visor',cockpit.w*.62,cockpit.h*.38,.08,0,cockpit.y-.02,cockpit.z+cockpit.d/2+.04,dark,torso,'cockpit');
-    else if(!heavy&&!scorpSentry){const visor=box('visor',cockpit.w*.84,cockpit.h*.61,.13,0,cockpit.y+.05,cockpit.z+cockpit.d/2+.04,glow,torso);visor.rotation.x=-.15;}
+    if(!heavy&&!darkenSentry&&!scorpSentry){const visor=box('visor',cockpit.w*.84,cockpit.h*.61,.13,0,cockpit.y+.05,cockpit.z+cockpit.d/2+.04,glow,torso);visor.rotation.x=-.15;}
     if(u.kind==='scorp-tactical'){const mount=SCORP_TACTICAL_RAID_MUZZLES;box('raid chin carriage',1.6,.35,.65,0,mount.y,mount.z-1.05,trim,torso,'hull');for(const side of [-1,1])box('scorp raid chin barrel',.18,.18,1.2,side*mount.x,mount.y,mount.z-.6,dark,torso,side<0?'leftWeapon':'rightWeapon');}
     if(u.kind==='merc-tactical'){const mount=MERC_TACTICAL_RAID_MUZZLE;box('raid chin mount',.65,.4,.6,0,mount.y,mount.z-.85,trim,torso,'hull');box('raid chin barrel',.2,.2,1.1,0,mount.y,mount.z-.55,dark,torso,'hull');}
     if(!heavy&&!darkenSentry&&!scorpSentry)box('rear cabin panel',cockpit.w*.7,cockpit.h*.45,.12,0,cockpit.y,cockpit.z-cockpit.d/2-.04,dark,torso,'cockpit');
@@ -527,6 +534,15 @@ export function buildVehicleModel(scene:Scene,u:Unit,material:(name:string,hex:s
     for(const side of [-1,1]){
       const part:BodyPart=side<0?'leftWeapon':'rightWeapon',x=side*weapon.x;
       const pod=unionTactical?MeshBuilder.CreateCylinder('weapon pod',{diameter:2,height:1,tessellation:8},scene):scorpSentry?box('scorp upper arm',weapon.w,1.15,weapon.d,x,1.82,weapon.z,scorpArm!,torso,part):scorpTactical?box('td upper arm',weapon.w,weapon.h*.46,weapon.d,x,weapon.y+weapon.h*.24,weapon.z,tdOrange!,torso,part):box('weapon pod',weapon.w,weapon.h,weapon.d,x,weapon.y,weapon.z,darkenPod??(darkenTactical?trim:shell),torso,part);
+      if(darkenSentry){
+        for(let col=0;col<2;col++)for(let row=0;row<4;row++){
+          const port=MeshBuilder.CreateCylinder('darken pod port',{height:.08,diameter:.16,tessellation:8},scene);
+          port.parent=pod;port.rotation.x=Math.PI/2;port.position.set((col-.5)*.32,weapon.h*.34-row*weapon.h*.22,weapon.d/2+.04);port.material=dark;port.metadata={bodyPart:part};
+        }
+        const spike=MeshBuilder.CreateCylinder('darken head spike',{height:.46,diameterTop:.04,diameterBottom:.16,tessellation:6},scene);
+        spike.parent=torso;spike.rotation.z=-side*Math.PI/2;spike.position.set(side*1.02,weapon.y-.08,cockpit.z+.05);spike.material=trim;spike.metadata={bodyPart:'hull'};
+        box('darken hip red',.6,.74,.68,side*1.32,4.32,.08,accent,root,side<0?'leftLeg':'rightLeg');
+      }
       if(scorpTactical){
         box('td outer arm',weapon.w*.83,weapon.h*.49,weapon.d*.9,x,weapon.y-weapon.h*.25,weapon.z,tdTeal!,torso,part);
         box('td arm joint',weapon.w*.94,.25,weapon.d*.97,x,weapon.y-.03,weapon.z,dark,torso,part);
@@ -590,10 +606,10 @@ export function buildVehicleModel(scene:Scene,u:Unit,material:(name:string,hex:s
       if(scorpSentry){
         box('scorp hip',.74,.5,.58,0,-.22,.02,scorpThigh!,leg,side<0?'leftLeg':'rightLeg');
         box('thigh',.58,SCORP_SENTRY_THIGH+.16,.5,0,-SCORP_SENTRY_THIGH/2,.02,scorpShin!,leg,side<0?'leftLeg':'rightLeg');
-      }else box('thigh',darkenTactical?.62:scorpTactical?.72:darkenSentry?.28:heavy?1.12:.92,darkenTactical?DARKEN_TACTICAL_THIGH*.92:scorpTactical?SCORP_TACTICAL_THIGH*.92:spec.height*.26,darkenTactical?.46:scorpTactical?.62:darkenSentry?.32:.95,0,darkenTactical?-DARKEN_TACTICAL_THIGH*.5:scorpTactical?-SCORP_TACTICAL_THIGH*.5:-spec.height*.13,0,shell,leg);
+      }else box('thigh',darkenTactical?.62:scorpTactical?.72:darkenSentry?.84:heavy?1.12:.92,darkenTactical?DARKEN_TACTICAL_THIGH*.92:scorpTactical?SCORP_TACTICAL_THIGH*.92:spec.height*.26,darkenTactical?.46:scorpTactical?.62:darkenSentry?.78:.95,0,darkenTactical?-DARKEN_TACTICAL_THIGH*.5:scorpTactical?-SCORP_TACTICAL_THIGH*.5:-spec.height*.13,0,shell,leg);
       if(scorpTactical){box('td hip collar',1.1,.32,1.02,0,-.12,0,tdSilver!,leg,side<0?'leftLeg':'rightLeg');box('td thigh inset',.62,spec.height*.15,.12,0,-spec.height*.13,.52,tdOrange!,leg,side<0?'leftLeg':'rightLeg');}
       if(darkenTactical){box('stalker thigh dark channel',.12,DARKEN_TACTICAL_THIGH*.68,.08,side*.2,-DARKEN_TACTICAL_THIGH*.5,.25,dark,leg,side<0?'leftLeg':'rightLeg');box('stalker hip armor',.62,.42,.7,0,-.12,.02,trim,leg,side<0?'leftLeg':'rightLeg');}
-      if(darkenSentry)box('darken thigh band',.34,.1,.36,0,-spec.height*.2,0,trim,leg);
+
       if(!heavy&&!darkenSentry&&!scorpSentry){
         if(union){const support=VEHICLE_SHAPES['union-sentry'].upperLeg;box('shoulder leg support',support.w,support.h,support.d,0,support.y-spec.height*.5,support.z,shell,leg);box('shoulder support inset',support.w*.55,support.h*.75,.13,0,support.y-spec.height*.5,support.z+support.d/2+.02,dark,leg);}
         box('hip armor',1.1,.65,1.22,0,-.2,.1,shell,leg);
@@ -602,10 +618,10 @@ export function buildVehicleModel(scene:Scene,u:Unit,material:(name:string,hex:s
       }
       const knee=new TransformNode('knee',scene);knee.parent=leg;knee.position.y=darkenTactical?-DARKEN_TACTICAL_THIGH:scorpTactical?-SCORP_TACTICAL_THIGH:scorpSentry?-SCORP_SENTRY_THIGH:-spec.height*.26;knees.push(knee);
       if(scorpSentry)box('shin',.52,SCORP_SENTRY_SHIN+.16,.46,0,-SCORP_SENTRY_SHIN/2,.02,scorpShin!,knee,side<0?'leftLeg':'rightLeg');
-      else box('shin',darkenTactical?.42:scorpTactical?.56:darkenSentry?.24:heavy?1.38:1.12,darkenTactical?DARKEN_TACTICAL_SHIN*.9:scorpTactical?SCORP_TACTICAL_SHIN*.92:spec.height*.22,darkenTactical?.38:scorpTactical?.52:darkenSentry?.28:1.15,0,darkenTactical?-DARKEN_TACTICAL_SHIN*.5:scorpTactical?-SCORP_TACTICAL_SHIN*.5:-spec.height*.11,darkenTactical||scorpTactical?0:darkenSentry?0:.12,darkenTactical||darkenSentry?trim:scorpTactical?tdSilver!:shell,knee);
+      else box('shin',darkenTactical?.42:scorpTactical?.56:darkenSentry?.74:heavy?1.38:1.12,darkenTactical?DARKEN_TACTICAL_SHIN*.9:scorpTactical?SCORP_TACTICAL_SHIN*.92:spec.height*.22,darkenTactical?.38:scorpTactical?.52:darkenSentry?.68:1.15,0,darkenTactical?-DARKEN_TACTICAL_SHIN*.5:scorpTactical?-SCORP_TACTICAL_SHIN*.5:-spec.height*.11,darkenTactical||scorpTactical?0:darkenSentry?0:.12,darkenTactical?trim:scorpTactical?tdSilver!:shell,knee);
       if(scorpTactical){box('td knee',.78,.4,.76,0,-.08,0,dark,knee,side<0?'leftLeg':'rightLeg');box('td shin front rail',.14,SCORP_TACTICAL_SHIN*.7,.1,side*.2,-SCORP_TACTICAL_SHIN*.5,.3,tdOrange!,knee,side<0?'leftLeg':'rightLeg');box('td ankle cuff',.74,.28,.72,0,-SCORP_TACTICAL_SHIN+.12,0,tdOrange!,knee,side<0?'leftLeg':'rightLeg');}
       if(darkenTactical){box('stalker knee housing',.58,.4,.55,0,-.08,0,dark,knee,side<0?'leftLeg':'rightLeg');box('stalker shin gold rail',.1,DARKEN_TACTICAL_SHIN*.72,.08,side*.18,-DARKEN_TACTICAL_SHIN*.5,.2,shell,knee,side<0?'leftLeg':'rightLeg');box('stalker ankle cuff',.57,.23,.54,0,-DARKEN_TACTICAL_SHIN+.12,0,shell,knee,side<0?'leftLeg':'rightLeg');}
-      if(darkenSentry)box('darken shin band',.28,.12,.32,0,-spec.height*.15,0,shell,knee);
+      if(darkenSentry){const legPart:BodyPart=side<0?'leftLeg':'rightLeg';box('darken knee armor',1.14,1.08,1.24,0,.2,.24,trim,knee,legPart);const disc=MeshBuilder.CreateCylinder('darken knee disc',{height:.06,diameter:.42,tessellation:10},scene);disc.parent=knee;disc.rotation.x=Math.PI/2;disc.position.set(0,.28,.86);disc.material=dark;disc.metadata={bodyPart:legPart};box('darken shin red band',.8,.14,.72,0,-spec.height*.08,.04,accent,knee,legPart);box('darken shin gray cuff',.86,.32,.76,0,-spec.height*.175,0,trim,knee,legPart);}
       if(!heavy&&!darkenSentry&&!scorpSentry){
         box('knee band',1.24,.24,1.27,0,-.1,.12,trim,knee);
         box('shin red armor',.88,spec.height*.12,.16,0,-spec.height*.095,.77,accent,knee);
@@ -640,7 +656,8 @@ export function buildVehicleModel(scene:Scene,u:Unit,material:(name:string,hex:s
       if(darkenTactical){const ankle=new TransformNode('stalker ankle',scene);ankle.parent=knee;ankle.position.y=-DARKEN_TACTICAL_SHIN;foot=ankle;box('stalker broad gold foot',1.02,.16,1.7,0,-.02,.42,shell,ankle,side<0?'leftLeg':'rightLeg');box('stalker dark sole',1.16,.12,2.15,0,-.12,.62,dark,ankle,side<0?'leftLeg':'rightLeg');}
       else if(scorpTactical){const ankle=new TransformNode('td ankle',scene);ankle.parent=knee;ankle.position.y=-SCORP_TACTICAL_SHIN;foot=ankle;box('td long foot',.82,.16,1.45,0,-.02,.42,dark,ankle,side<0?'leftLeg':'rightLeg');for(const edge of [-1,1])box('td white claw',.32,.16,.62,edge*.27,.02,1.2,tdFoot!,ankle,side<0?'leftLeg':'rightLeg');}
       else if(scorpSentry){const ankle=new TransformNode('scorp ankle',scene);ankle.parent=knee;ankle.position.y=-SCORP_SENTRY_SHIN;ankle.rotation.z=-side*SCORP_SENTRY_SPLAY;foot=ankle;const toe:BodyPart=side<0?'leftLeg':'rightLeg';box('foot',.86,.16,.66,side*.12,-.05,.06,scorpFoot!,ankle,toe);for(const [toeZ,reach] of [[-.22,.72],[.02,.98],[.24,.64]] as const)box('foot',reach,.12,.2,side*(.22+reach/2),-.06,toeZ,scorpFoot!,ankle,toe);}
-      else foot=box('foot',darkenSentry?.42:heavy?1.65:1.5,darkenSentry?.16:.45,darkenSentry?.55:heavy?2.35:2,0,-spec.height*.22,darkenSentry?0:.2,dark,knee);
+      else if(darkenSentry){const ankle=new TransformNode('darken ankle',scene);ankle.parent=knee;ankle.position.y=-spec.height*.22;foot=ankle;const toe:BodyPart=side<0?'leftLeg':'rightLeg';box('foot',.78,.16,.5,0,-.02,.06,trim,ankle,toe);for(const [toeZ,reach] of [[-.2,.58],[.02,.82],[.24,.52]] as const)box('darken foot claw',reach,.13,.18,side*(.24+reach/2),-.04,toeZ,trim,ankle,toe);}
+      else foot=box('foot',heavy?1.65:1.5,.45,heavy?2.35:2,0,-spec.height*.22,.2,dark,knee);
       if(unionTactical){box('rampage foot armor',1.5,.17,1.65,0,.2,.18,shell,foot,side<0?'leftLeg':'rightLeg');box('rampage foot toe',1.65,.16,.52,0,.11,.9,trim,foot,side<0?'leftLeg':'rightLeg');}
       feet.push(foot);
       if(u.kind==='merc-tactical')for(const z of [-.75,-.25,.25,.75]){const tread=MeshBuilder.CreatePlane('merc-sole-tread',{width:1.35,height:.14,sideOrientation:Mesh.DOUBLESIDE},scene);tread.parent=foot;tread.rotation.x=Math.PI/2;tread.position.set(0,-.226,z);tread.material=trim;}

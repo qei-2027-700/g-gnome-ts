@@ -7,8 +7,8 @@
 .console-map{left:20.8%;width:31.9%}.console-preview{left:52.8%;width:27.9%}
 .console-map svg,.console-preview>svg,.console-map canvas{display:block;width:100%;height:100%}
 .console-orders{position:absolute;top:52.8%;left:23.2%;width:57.4%;margin:0;padding:0;list-style:none}
-.console-orders li{margin:0;padding:0}.console-orders button{display:flex;align-items:baseline;gap:.7cqw;width:100%;padding:.14cqw 0;border:0;background:#000;color:#2aef17;font-size:1.92cqw;line-height:1.15;text-align:left;font-family:Arial,sans-serif;letter-spacing:-.025em}
-.console-orders button span{color:#d0d217;font-size:1.9cqw}.console-orders button:hover,.console-orders button[aria-pressed="true"]{color:#c4ff9c;background:#0e2108}.console-orders button:focus-visible{outline:2px solid #d2e634;outline-offset:1px}
+.console-orders li{margin:0;padding:0;min-width:0}.console-orders button{display:block;width:100%;padding:.14cqw 0;border:0;background:#000;color:#2aef17;font-size:1.72cqw;line-height:1.2;text-align:left;font-family:Arial,sans-serif;letter-spacing:-.025em;white-space:normal}
+.console-orders button span{display:inline;margin-right:.4em;color:#d0d217;font-size:1.7cqw}.console-orders button:hover,.console-orders button[aria-pressed="true"]{color:#c4ff9c;background:#0e2108}.console-orders button:focus-visible{outline:2px solid #d2e634;outline-offset:1px}
 .console-hint{position:absolute;left:25%;top:79.5%;width:50%;margin:0;text-align:center;color:#d6da21;font-size:1.55cqw}
 .console-mission-select{position:absolute;left:25.3%;top:85.55%;width:50.2%;height:2.8%;display:flex;align-items:center;gap:1cqw;background:#000;color:#95b991;font-size:1cqw}
 .console-mission-select button{flex:1;min-width:0;height:100%;padding:0 .4cqw;border:1px solid #3c8a31;background:#071507;color:#5fff31;font-size:1.35cqw;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

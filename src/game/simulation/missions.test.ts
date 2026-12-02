@@ -790,12 +790,14 @@ test('3-4 traces the west-bank crossing, impassable color regions and southeast 
  assert.equal(tower.kind,'scorp-meson-tower');assert.ok(tower.x>MAP_3_4_POINTS.bridge.x);
  assert.ok(river.path!.length>12);assert.ok(Math.abs(river.path![0]!.z-river.path!.at(-1)!.z)>1000);
  assert.ok(s.mission.terrain.cliffs!.some(c=>c.surface==='slope')&&s.mission.terrain.cliffs!.some(c=>c.surface==='plateau'));
- assert.ok(s.mission.terrain.cliffs!.length>100);
+ assert.equal(s.mission.terrain.cliffs!.length,309);
  s.units=[];s.mounted=null;s.mission.base=undefined;
  s.human=map34PixelToWorld(95,200);s.move(s.human,-Math.PI/2,140);
  assert.ok(s.human.x>map34PixelToWorld(78,200).x,'the bright slope stops travel from the dark plain');
- s.human=map34PixelToWorld(250,255);s.move(s.human,-Math.PI/2,180);
- assert.ok(s.human.x>map34PixelToWorld(210,255).x,'the dark-green plateau stops travel from the plain');
+ const plateau=map34PixelToWorld(90,144),plain=map34PixelToWorld(98,144);
+ s.human=plain;s.move(s.human,-Math.PI/2,80);
+ assert.ok(s.human.x>plateau.x,'the dark-green plateau stops travel from the plain');
+ assert.ok(s.human.x<plain.x,'the soldier walks toward the plateau before the face stops them');
 });
 test('3-4 checks each objective and completes when Sheridan reaches the secured headquarters',()=>{
  const s=new Simulation('Easy',MISSION_3_4),player=s.mounted!,objective=(id:string)=>s.objectiveStates.find(o=>o.id===id)?.done;
@@ -807,6 +809,7 @@ test('3-4 checks each objective and completes when Sheridan reaches the secured 
  s.eject('ground');s.human={x:player.x+2,z:player.z+2};assert.ok(s.board());
  player.x=MAP_3_4_POINTS.waypoint2.x;player.z=MAP_3_4_POINTS.waypoint2.z;s.tick(1/60,idle);
  assert.equal(objective('approach'),true);assert.equal(objective('sheridan-hq'),false);
+ assert.ok(s.units.some(u=>u.personId==='sheridan'&&u.alive),'waypoint 2 brings Sheridan');
  player.x=MAP_3_4_POINTS.waypoint3.x;player.z=MAP_3_4_POINTS.waypoint3.z;s.tick(1/60,idle);
  const sheridan=s.units.find(u=>u.personId==='sheridan')!;assert.ok(sheridan?.alive);
  const shield=s.facilities.find(f=>f.id==='ur-alr-shield')!,mineControl=s.facilities.find(f=>f.id==='ur-alr-mine-control')!,rocket=s.units.find(u=>u.id==='base-rocket-tower')!;
@@ -816,22 +819,25 @@ test('3-4 checks each objective and completes when Sheridan reaches the secured 
  assert.equal(s.status,'running');assert.equal(objective('sheridan-hq'),false);
  sheridan.x=MAP_3_4_POINTS.finalBase.x+40;sheridan.z=MAP_3_4_POINTS.finalBase.z;
  s.tick(1/60,idle);assert.equal(objective('sheridan-hq'),true);assert.equal(s.status,'won');assert.ok(s.events.some(e=>e.type==='win'));
- const failed=new Simulation('Easy',MISSION_3_4),failedPlayer=failed.mounted!;failedPlayer.x=MAP_3_4_POINTS.waypoint3.x;failedPlayer.z=MAP_3_4_POINTS.waypoint3.z;failed.tick(1/60,idle);
+ const skipped=new Simulation('Easy',MISSION_3_4),skippedPlayer=skipped.mounted!;
+ skippedPlayer.x=MAP_3_4_POINTS.waypoint3.x;skippedPlayer.z=MAP_3_4_POINTS.waypoint3.z;skipped.tick(1/60,idle);
+ assert.ok(!skipped.units.some(u=>u.personId==='kylie'||u.personId==='sheridan'),'waypoint 3 alone does not bring the squad');
+ assert.equal(skipped.status,'running');
+ const failed=new Simulation('Easy',MISSION_3_4),failedPlayer=failed.mounted!;
+ failedPlayer.x=MAP_3_4_POINTS.waypoint2.x;failedPlayer.z=MAP_3_4_POINTS.waypoint2.z;failed.tick(1/60,idle);
  const lostSheridan=failed.units.find(u=>u.personId==='sheridan')!;lostSheridan.alive=false;lostSheridan.pilot=false;failed.tick(1/60,idle);
  assert.equal(failed.status,'lost');assert.ok(failed.events.some(e=>e.type==='lose'));
 });
-test('3-4 squad appears and accepts radio only upon waypoint 3 arrival',()=>{
+test('3-4 squad appears and accepts radio only upon waypoint 2 arrival',()=>{
  const s=new Simulation('Easy',MISSION_3_4),player=s.mounted!;
  assert.ok(!s.units.some(u=>u.personId==='kylie'||u.personId==='sheridan'));
  assert.equal(s.radioMembers.find(m=>m.personId==='kylie')?.reason,'missing');
  assert.equal(s.radioMembers.find(m=>m.personId==='sheridan')?.reason,'missing');
  assert.equal(s.sendAllyOrder('kylie','follow').accepted.length,0);
+ player.x=MAP_3_4_POINTS.waypoint3.x;player.z=MAP_3_4_POINTS.waypoint3.z;
+ s.tick(1/60,idle);assert.ok(!s.units.some(u=>u.personId==='kylie'||u.personId==='sheridan'),'reaching waypoint 3 first does not spawn the squad');
  player.x=MAP_3_4_POINTS.waypoint2.x;player.z=MAP_3_4_POINTS.waypoint2.z;
- s.tick(1/60,idle);assert.ok(!s.units.some(u=>u.personId==='kylie'||u.personId==='sheridan'));
- const target=MAP_3_4_POINTS.waypoint3,routeStart={x:player.x,z:player.z};
- s.move(player,Math.atan2(target.x-routeStart.x,target.z-routeStart.z),Math.hypot(target.x-routeStart.x,target.z-routeStart.z));
- assert.ok(Math.hypot(player.x-target.x,player.z-target.z)<2,'the grass valley stays traversable');
- assert.ok(!s.units.some(u=>u.personId==='kylie'||u.personId==='sheridan'),'travel alone does not spawn the squad before waypoint evaluation');
+ assert.ok(!s.units.some(u=>u.personId==='kylie'||u.personId==='sheridan'),'standing at waypoint 2 does not spawn the squad before the tick');
  s.tick(1/60,idle);
  const kylie=s.units.find(u=>u.id==='kylie-td')!,sheridan=s.units.find(u=>u.id==='sheridan-asv')!;
  assert.equal(kylie.kind,'scorp-tactical');assert.equal(sheridan.kind,'scorp-asv');
@@ -840,9 +846,11 @@ test('3-4 squad appears and accepts radio only upon waypoint 3 arrival',()=>{
  assert.equal(s.radioMembers.find(m=>m.personId==='sheridan')?.available,true);
  assert.deepEqual(s.sendAllyOrder('kylie','follow').accepted,['kylie-td']);
  s.tick(1/60,idle);assert.equal(s.units.filter(u=>u.personId==='kylie'||u.personId==='sheridan').length,2);
- const hq=MAP_3_4_POINTS.finalBase,start={x:player.x,z:player.z};
- s.move(player,Math.atan2(hq.x-start.x,hq.z-start.z),Math.hypot(hq.x-start.x,hq.z-start.z));
- assert.ok(Math.hypot(player.x-hq.x,player.z-hq.z)<35,'the vehicle reaches the headquarters entrance');
+ const hq=MAP_3_4_POINTS.waypoint3,near={x:472,z:-504};
+ const clearance=buildingClearance(player)+.5;
+ const boxes=s.terrainObstacles.map(b=>({x:b.x,z:b.z,width:b.width+clearance*2,depth:b.depth+clearance*2}));
+ const valley=allyRoute(player,near,s.mission.terrain,[],boxes);
+ assert.ok(valley&&Math.hypot(valley.at(-1)!.x-hq.x,valley.at(-1)!.z-hq.z)<=28,'the traced valley reaches waypoint 3');
  assert.equal(kylie.order?.kind,'follow');assert.equal(sheridan.order?.kind,'follow');
  assert.equal(s.events.filter(e=>e.type==='mission-radio'&&e.text==='rendezvous').length,1);
  const mineControl=s.facilities.find(f=>f.id==='ur-alr-mine-control')!,rocket=s.units.find(u=>u.id==='base-rocket-tower')!;

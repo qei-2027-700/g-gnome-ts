@@ -41,12 +41,12 @@ export function hologramSvg(kind:VehicleKind,parts:PartState=freshParts(),crewNa
  rightLeg:'M103 21l9-10h22l8 7-2 21h-37z M108 24h29 M116 39h14l-3 26 5 17v18h-14V89l-5-17z M116 83h16 M116 92h17 M110 100h28v6h-28z'
  });
  if(kind==='darken-sentry')Object.assign(paths,{
-  hull:'M69 44h22l5 20-8 9H72l-8-9z M75 72h10v8H75z',
-  cockpit:'M73 23h14l4 24H69z M77 9h6v17h-6z',
-  leftWeapon:'M20 31h43v17H20z M25 35h32v9H25z',
-  rightWeapon:'M97 31h43v17H97z M103 35h32v9h-32z',
-  leftLeg:'M67 70h10l-6 15v13H55V86z M55 98h19v6H55z',
-  rightLeg:'M83 70h10l12 16v12H89V85z M86 98h19v6H86z'
+  hull:'M56 48h48l8 20-8 12H56l-8-12z M64 72h32v8H64z',
+  cockpit:'M64 12h32l-6 34H70z M76 5l4-3 4 3v6H76z',
+  leftWeapon:'M14 14h24v32H14z M18 18h6v5H18z M28 18h6v5H28z M18 26h6v5H18z M28 26h6v5H28z',
+  rightWeapon:'M122 14h24v32h-24z M126 18h6v5h-6z M136 18h6v5h-6z M126 26h6v5h-6z M136 26h6v5h-6z',
+  leftLeg:'M44 62h26l-2 22-6 14H42V84z M38 98h34l-6 8H34z',
+  rightLeg:'M90 62h26l6 20 2 16h-20V84z M88 98h34l6 8H84z'
  });
  if(kind==='darken-tactical')Object.assign(paths,{
   hull:'M74 22h12v46H74z',

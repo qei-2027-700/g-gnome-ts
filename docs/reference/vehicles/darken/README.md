@@ -1,10 +1,10 @@
 # Darken Sentry HAWCの観察資料
 
-ユーザー提供の[外観画像](../../../../assets/reference/darken-sentry/1-2-darken-sentry01.png)と[複数機が写る画像](../../../../assets/reference/darken-sentry/1-4-fsada.png)を確認した。Sentryは、狭い橙色の胴体と、その上の頭部から左右へ水平に張り出す緑色の箱形発射口を持つ。頭部の上には青い縦長の部品があり、脚は橙色と灰色に分かれた細い2本である。後方からの姿は[別画像](../../../../assets/reference/darken-sentry/1-4-asdfsafsa.png)で確認できる。各画像の地形や塔は機体の一部ではない。
+[正面](../../../../assets/reference/darken-sentry/sentry-hawk.png)、[側面](../../../../assets/reference/darken-sentry/sentry-横.png)、[背面](../../../../assets/reference/darken-sentry/sentry-hawk-後.png)を確認した。正面と背面では、頭は金色の頂点とその下の大きな青い窓である。窓の左右には隙間を空けて縦長の緑の発射口があり、隙間に灰色の棘が出る。発射口の正面には孔が縦に並ぶ。胴は金色で、脚は太く、太ももとすねは金、膝と足は灰色、足の爪は外側へ開く。発射口の下、脚の外上側に赤い塊があり、すねにも赤い帯がある。股は左右の脚をつなぐ広い金色の塊で、その下で脚が分かれる。背面中央に赤いパネルは無い。側面は歩行中なので、停止時の膝の角度には使わない。遠景の[任務画面](../../../../assets/reference/darken-sentry/1-2-darken-sentry01.png)、[複数機](../../../../assets/reference/darken-sentry/1-4-fsada.png)、[後方](../../../../assets/reference/darken-sentry/1-4-asdfsafsa.png)は同じ機体が小さく写ったものである。地形や塔は機体の一部ではない。
 
 [機内画像](../../../../assets/reference/darken-sentry/1-2-darken-sentry-cocpit.png)の武器表示はCHUM 50発とRUPP。[別の機内画像](darken-sentry.png)にもCHUMとRUPPが表示される。これらは画像内の装備表示であり、全任務で同じ初期残弾になることまでは確認できない。
 
-外観モデルは上記の輪郭と配色を基にした簡略形状で、緑色の発射口は頭部の高さで左右に接続し、脚は橙色と灰色の細い柱として描く。脚の幅、発射口の奥行き、灰色の色は画像の比率からの試作値で、原作の実寸は未計測。機内では[保存済みの画像](../../../../assets/cockpits/darken-sentry-hawk.png)から金属フレームを表示し、窓外の地形、武器・IFF、レーダー、ホログラムは現在のゲーム状態を表示する。背面の細部、砲身内部、原作での正確な寸法は未確認。
+外観は背面の画面比と正面の窓の高さに合わせた試作形状である。緑の発射口は頭の左右で胴から離れ、青い窓は頭の前面の大部分を占める。脚は金色と灰色の太い柱で、股の塊が両脚の上端をつなぐ。足は外側の爪である。全高6.9mは従来の宣言のまま。幅、発射口の奥行き、窓の高さ、膝の塊、金と灰色の色は試作値で、原作の実寸は未計測。孔の数、背面の模様、棘の断面は簡略である。機内では[保存済みの画像](../../../../assets/cockpits/darken-sentry-hawk.png)から金属フレームを表示し、窓外の地形、武器・IFF、レーダー、ホログラムは現在のゲーム状態を表示する。砲身内部と原作の正確な寸法は未確認。
 
 ## Tactical Defense HAWC（Stalker）
 

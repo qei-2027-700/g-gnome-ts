@@ -242,8 +242,10 @@ test('switching from a minefield mission to 3-2 removes the previous red area',a
   assert.equal(world.scene.getMeshByName('red-minefield'),null);
   assert.equal(world.scene.transformNodes.filter(node=>node.name.startsWith('minefield-')).length,0);
   world.reset(new Simulation('Easy',MISSION_3_4));world.update(0);
-  assert.ok(world.scene.getMeshByName('minefield-red-mark'));
+  assert.ok(world.scene.getMeshByName('red-minefield'));
+  assert.equal(world.scene.getMeshByName('minefield-red-mark'),null);
   world.reset(new Simulation('Easy',MISSION_3_2));world.update(0);
+  assert.equal(world.scene.getMeshByName('red-minefield'),null);
   assert.equal(world.scene.getMeshByName('minefield-red-mark'),null);
   assert.equal(world.scene.transformNodes.filter(node=>node.name.startsWith('minefield-')).length,0);
  }finally{engine.dispose();}
@@ -256,8 +258,8 @@ test('3-4 elevator appears and mine control destruction hides the minefield and 
   const minefield=world.scene.getTransformNodeByName('minefield-ur-alr-approach');
   assert.ok(elevator?.getChildMeshes().some(mesh=>mesh.name==='vehicle-elevator-deck'));
   assert.equal(minefield?.isEnabled(),true);
-  assert.equal(minefield?.getChildMeshes().filter(mesh=>mesh.name==='minefield-red-mark').length,MISSION_3_4.minefields![0]!.mines.length);
-  assert.ok(!minefield?.getChildMeshes().some(mesh=>mesh.name==='red-minefield'));
+  assert.ok(minefield?.getChildMeshes().some(mesh=>mesh.name==='red-minefield'));
+  assert.equal(minefield?.getChildMeshes().filter(mesh=>mesh.name==='minefield-red-mark').length,0);
   const control=sim.facilities.find(f=>f.id==='ur-alr-mine-control')!;
   sim.damageFacility(control,control.health,{x:control.x,y:3,z:control.z});
   world.update(.3);
@@ -267,7 +269,7 @@ test('3-4 elevator appears and mine control destruction hides the minefield and 
   assert.equal(fire?.getChildMeshes().filter(mesh=>mesh.name==='mine-control-flame').length,8);
   world.update(1/60);assert.notEqual(fire?.getChildMeshes()[0]?.scaling.y,1);
   assert.equal(world.rigs.has('kylie-td'),false);
-  const waypoint=MISSION_3_4.waypoints.find(w=>w.id===3)!;
+  const waypoint=MISSION_3_4.waypoints.find(w=>w.id===2)!;
   sim.mounted!.x=waypoint.x;sim.mounted!.z=waypoint.z;
   sim.tick(1/60,{forward:false,back:false,left:false,right:false,boost:false,stop:false,fire1:false,fire2:false});
   world.update(1/60);
@@ -278,7 +280,7 @@ test('3-4 elevator appears and mine control destruction hides the minefield and 
   world.scene.dispose();
  }finally{engine.dispose();}
 });
-test('Darken Sentry keeps its narrow body, blue fin and two green weapon pods',async()=>{
+test('Darken Sentry has a gold body, blue face, separate green pods and thick legs',async()=>{
  const {VEHICLE_SHAPES}=await import('../content/vehicles.ts');
  const {hologramSvg}=await import('./hologram.ts');
  const {intersectParts}=await import('../simulation/parts.ts');
@@ -290,25 +292,38 @@ test('Darken Sentry keeps its narrow body, blue fin and two green weapon pods',a
   const world=new World({} as HTMLCanvasElement,sim,engine),rig=world.rigs.get(unit.id)!;
   const pods=rig.root.getChildMeshes().filter(mesh=>mesh.name==='weapon pod');
   const head=rig.root.getChildMeshes().find(mesh=>mesh.name==='cockpit')!;
+  const visor=rig.root.getChildMeshes().find(mesh=>mesh.name==='visor')!;
+  const hull=rig.root.getChildMeshes().find(mesh=>mesh.name==='hull')!;
   const shape=VEHICLE_SHAPES['darken-sentry'];
+  const paint=(mesh:typeof visor)=>(mesh.material as import('@babylonjs/core/Materials/standardMaterial.js').StandardMaterial).diffuseColor;
   assert.equal(pods.length,2);assert.ok(pods[0].position.x*pods[1].position.x<0);
-  assert.ok(pods.every(mesh=>{const paint=(mesh.material as import('@babylonjs/core/Materials/standardMaterial.js').StandardMaterial).diffuseColor;return paint.g>paint.r&&paint.g>paint.b;}));
-  assert.ok(pods.every(mesh=>Math.abs(mesh.position.y-head.position.y)<.2));
-  assert.ok(pods.every(mesh=>Math.abs(mesh.position.x)-mesh.getBoundingInfo().boundingBox.extendSize.x<=head.getBoundingInfo().boundingBox.extendSize.x+.08));
-  assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken blue dorsal fin').length,1);
-  assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='pod rim'||mesh.name==='hip armor'||mesh.name==='barrel'||mesh.name==='launcher mouth').length,0);
-  const thigh=rig.root.getChildMeshes().find(mesh=>mesh.name==='thigh')!,shin=rig.root.getChildMeshes().find(mesh=>mesh.name==='shin')!,foot=rig.root.getChildMeshes().find(mesh=>mesh.name==='foot')!;
-  assert.ok(thigh.getBoundingInfo().boundingBox.extendSize.x<.2);
-  assert.ok(shin.getBoundingInfo().boundingBox.extendSize.x<.2);
-  assert.ok(foot.getBoundingInfo().boundingBox.extendSize.x<.3);
-  assert.ok(shape.legX<VEHICLE_SHAPES['union-sentry'].legX);
-  assert.ok(shape.leg&&shape.leg.w<.6);
+  assert.ok(pods.every(mesh=>paint(mesh).g>paint(mesh).r&&paint(mesh).g>paint(mesh).b));
+  assert.ok(pods.every(mesh=>mesh.getBoundingInfo().boundingBox.extendSize.y>mesh.getBoundingInfo().boundingBox.extendSize.x));
+  const midY=(mesh:typeof visor)=>{mesh.computeWorldMatrix(true);const box=mesh.getBoundingInfo().boundingBox;return (box.minimumWorld.y+box.maximumWorld.y)/2;};
+  assert.ok(pods.every(mesh=>Math.abs(midY(mesh)-midY(visor))<.7));
+  const headHalf=head.getBoundingInfo().boundingBox.extendSize.x;
+  assert.ok(pods.every(mesh=>Math.abs(mesh.position.x)-mesh.getBoundingInfo().boundingBox.extendSize.x>headHalf+.15));
+  assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken blue dorsal fin').length,0);
+  assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken head spike').length,2);
+  assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken hip red').length,2);
+  assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken pod port').length,16);
+  assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken knee armor').length,2);
+  assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken foot claw').length,6);
+  assert.ok(paint(visor).b>paint(visor).r&&paint(visor).b>paint(visor).g);
+  assert.ok(paint(hull).r>paint(hull).b&&paint(hull).g>paint(hull).b);
+  const thigh=rig.root.getChildMeshes().find(mesh=>mesh.name==='thigh')!;
+  assert.ok(thigh.getBoundingInfo().boundingBox.extendSize.x>.3);
+  assert.ok(shape.weapon.h>shape.weapon.w);assert.ok(shape.legX>1);assert.ok(shape.leg&&shape.leg.w>.8);
   const through=(x:number,y:number)=>intersectParts(unit,{x,y,z:unit.z+8},{x,y,z:unit.z-8})?.part;
   assert.equal(through(shape.legX,1.2),'rightLeg');
-  assert.equal(through(shape.legX+.7,1.2),undefined);
+  assert.equal(through(shape.legX+shape.leg.w/2-.08,1.2),'rightLeg');
+  assert.equal(through(shape.legX+shape.leg.w/2+.45,1.2),undefined);
   assert.equal(through(shape.weapon.x,unit.spec.height*.6+shape.weapon.y),'rightWeapon');
-  assert.equal(through(shape.weapon.x,unit.spec.height*.6+.12),undefined);
-  assert.notEqual(hologramSvg('darken-sentry'),hologramSvg('merc-sentry'));
+  const gap=(shape.weapon.x-shape.weapon.w/2+shape.cockpit.w/2)/2;
+  assert.equal(through(gap,unit.spec.height*.6+shape.weapon.y),undefined);
+  const hologram=hologramSvg('darken-sentry');
+  assert.equal(hologram.includes('M77 9h6v17'),false);
+  assert.notEqual(hologram,hologramSvg('merc-sentry'));
   world.update(.016);assert.equal(world.renderError,null);
  }finally{engine.dispose();}
 });
@@ -1542,7 +1557,7 @@ test('3-4 terrain renders both blocked color regions and projects the player ont
   assert.ok(world.scene.getMeshByName('river-water'));
   assert.ok(world.scene.meshes.some(mesh=>mesh.name.startsWith('3-4-slope-')));
   assert.ok(world.scene.meshes.some(mesh=>mesh.name.startsWith('3-4-plateau-')));
-  assert.equal(world.scene.meshes.filter(mesh=>mesh.name.startsWith('3-4-slope-')||mesh.name.startsWith('3-4-plateau-')).length,138);
+  assert.equal(world.scene.meshes.filter(mesh=>mesh.name.startsWith('3-4-slope-')||mesh.name.startsWith('3-4-plateau-')).length,MISSION_3_4.terrain.cliffs!.length);
   assert.ok(world.scene.getMaterialByName('map-slope'));
   assert.ok(world.scene.getMaterialByName('map-plateau'));
  }finally{engine.dispose();}

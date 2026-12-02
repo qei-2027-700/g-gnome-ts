@@ -9,7 +9,7 @@ export type Cliff={id:string;x:number;z:number;width:number;depth:number;height:
 export type River={bridgeId:string;x:number;z:number;width:number;length:number;bridgeZ:number;bridgeWidth:number;surface?:'water'|'lava';path?:readonly {x:number;z:number}[]};
 export type Terrain={river?:River;rivers?:readonly River[];skyPalette?:'amber';skyColor?:string;cliffs?:readonly Cliff[];peaks?:readonly {x:number;z:number;width:number;depth:number;height:number}[];weather?:'clear'|'overcast';ridgeStyle?:'mesa'|'rocky';biome?:'desert'|'grassland'|'snow'|'volcanic';grassTexture?:boolean;rockySlopeTexture?:boolean;halfWidth:number;minZ:number;maxZ:number;ridgeHeight:number;ridgeVariation:number;seed:number};
 export type Minefield={id:string;x:number;z:number;width:number;depth:number;triggerRadius:number;controlFacilityId?:string;visual?:'area'|'markers';warningRange?:number;warningVehicle?:VehicleKind;mines:readonly {id:string;x:number;z:number}[]};
-export type Base={faction?:Faction;name:string;x:number;z:number;width:number;depth:number;buildings:readonly {bridgeId?:string;id?:string;yaw?:number;iff?:string;name?:string;color?:string;visual?:'pyramid-fortress';kind?:'citadel'|'power-plant'|'comm-array'|'bridge-control'|'command'|'mine-control'|'popup-turret-control'|'shield-generator'|'sweep-turret'|'volcano';pilot?:boolean;health?:number;boardable?:boolean;x:number;z:number;width:number;depth:number;height:number}[]};
+export type Base={faction?:Faction;name:string;x:number;z:number;width:number;depth:number;buildings:readonly {bridgeId?:string;id?:string;yaw?:number;iff?:string;name?:string;color?:string;visual?:'pyramid-fortress';kind?:'citadel'|'power-plant'|'comm-array'|'bridge-control'|'command'|'mine-control'|'popup-turret-control'|'shield-generator'|'sweep-turret'|'volcano'|'vehicle-elevator';pilot?:boolean;health?:number;boardable?:boolean;x:number;z:number;width:number;depth:number;height:number}[]};
 export type Companion={personId:string;unitId?:string;facilityId?:string;faction?:Faction;name:Localized;key:'F2'|'F3'|'F4'};
 export type BriefingImage={src:string;width:number;height:number;viewBox:string;label:Localized;mapProjection?:{pixelOrigin:{x:number;y:number};worldOrigin:{x:number;z:number};pixelPerWorldX:{x:number;y:number};pixelPerWorldZ:{x:number;y:number}}};
 export type BriefingPresentation={
@@ -24,7 +24,7 @@ export type MissionDefinition={
  id:string;title:string;subtitle:Localized;briefing:Localized;startHint:Localized;success:Localized;radio:Localized;
  player:{x:number;z:number};initialYaw?:number;playerFaction:'union'|'merc'|'darken'|'scorp';friendlyFactions?:readonly Faction[];initialIff:string;factionCodes:Partial<Record<string,string>>;
  units:readonly Spawn[];assignedUnitId:string;waypoints:readonly Waypoint[];objectives:readonly Objective[];
- base?:Base;minefields?:readonly Minefield[];vehicleElevator?:{x:number;z:number;width:number;depth:number};
+ base?:Base;minefields?:readonly Minefield[];vehicleElevator?:{x:number;z:number;width:number;depth:number;launch?:{facilityId:string;kind:VehicleKind;iff:string;interval:number;limit:number;yaw?:number;exit:{x:number;z:number}}};
  rendezvous?:{waypointId:number;units:readonly Spawn[]};shieldProtectionRadius?:number;
  terrain:Terrain;rocks:readonly {x:number;z:number;r:number}[];
  radioTriggers?:readonly ({id:string;speakerId:string;vehicleKind:VehicleKind;line:Localized}&({event:'board'|'completion'|'scripted';range?:never}|{event?:'near-base';range:number}|{event:'time';at:number;range?:never}|{event:'time-if-unit-unoccupied';at:number;unitId:string;range?:never}|{event:'encounter';at:number;unitIds:readonly string[];enemyUnitIds:readonly string[];range:number}|{event:'near-units';unitIds:readonly string[];range:number}|{event:'iff';iff:string;unitId?:string;range?:never}|{event:'player-hit';unitIds:readonly string[];range?:never}))[];
@@ -36,6 +36,7 @@ export type MissionDefinition={
  respawningUnits?:readonly string[];respawnDelay?:number;
  footSecondaryWeapon?:'GASHR'|'EGGER';
  footWeapons?:{egger?:{ammo:number};laserSite?:{range:number;facilityIds:readonly string[]}};
+ mountedLaserSite?:{range:number;facilityIds:readonly string[]};
  startMountedUnitId?:string;initialView?:'first-person'|'external-rear'|'external-diagonal';rearCamera?:{range:number;height:number;lookAhead:number;targetHeight:number};completionEnabled?:boolean;
  completionSequence?:{delay:number;radioId:string;whenFacilityDestroyedId?:string;casualty?:{personId:string;after:number}};
  pickups?:readonly {personId:string;facilityId:string;attackerIds:readonly string[];requiredKills:number}[];

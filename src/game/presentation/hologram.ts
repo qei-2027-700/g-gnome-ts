@@ -45,8 +45,8 @@ export function hologramSvg(kind:VehicleKind,parts:PartState=freshParts(),crewNa
   cockpit:'M64 12h32l-6 34H70z M76 5l4-3 4 3v6H76z',
   leftWeapon:'M14 14h24v32H14z M18 18h6v5H18z M28 18h6v5H28z M18 26h6v5H18z M28 26h6v5H28z',
   rightWeapon:'M122 14h24v32h-24z M126 18h6v5h-6z M136 18h6v5h-6z M126 26h6v5h-6z M136 26h6v5h-6z',
-  leftLeg:'M44 62h26l-2 22-6 14H42V84z M38 98h34l-6 8H34z',
-  rightLeg:'M90 62h26l6 20 2 16h-20V84z M88 98h34l6 8H84z'
+  leftLeg:'M50 64h14l-1 20-3 14H50V84z M46 98h20l-3 8H48z',
+  rightLeg:'M96 64h14l1 20 3 14h-12V84z M94 98h20l3 8h-18z'
  });
  if(kind==='darken-tactical')Object.assign(paths,{
   hull:'M74 22h12v46H74z',

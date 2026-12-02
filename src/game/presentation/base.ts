@@ -13,6 +13,7 @@ export function makeBase(scene:Scene,mission:MissionDefinition){const material=(
    if(base.faction==='scorp'&&(b.kind==='command'||b.kind==='power-plant'||b.kind==='shield-generator'||b.kind==='mine-control')){makeScorpFacility(scene,b,id);continue;}
    if(b.kind==='bridge-control'){makeBridgeControlBuilding(scene,b,id);continue;}
    if(b.kind==='volcano'){makeVolcano(scene,b,id);continue;}
+   if(b.kind==='vehicle-elevator'){drawVehicleElevator(scene,`facility-${id}`,b,id);continue;}
    const paint=b.color?material(`facility-${id}-armor`,b.color):armor;
    const name=b.kind==='comm-array'?'latlon-comm-array':b.kind==='power-plant'?'power-plant':b.kind==='citadel'?'citadel':b.kind==='mine-control'?'minefield-control':b.kind==='popup-turret-control'?'popup-turret-control':b.kind==='shield-generator'?'shield-generator':b.kind==='sweep-turret'?'sweep-turret':'command-center';
    if(b.visual==='pyramid-fortress'){
@@ -54,15 +55,7 @@ export function makeBase(scene:Scene,mission:MissionDefinition){const material=(
    const root=new TransformNode(`facility-${id}`,scene);root.metadata={facilityId:id};for(const mesh of scene.meshes)if(!before.has(mesh))mesh.parent=root;
   }
  }
- if(mission.vehicleElevator){
-  const e=mission.vehicleElevator,metal=material('vehicle-elevator-deck','#737977'),rim=material('vehicle-elevator-rim','#b9a76a'),shaft=material('vehicle-elevator-shaft','#303a37');
-  const root=new TransformNode('vehicle-elevator',scene);
-  const deck=MeshBuilder.CreateBox('vehicle-elevator-deck',{width:e.width,height:.8,depth:e.depth},scene);deck.position.set(e.x,.4,e.z);deck.material=metal;deck.parent=root;
-  for(const side of [-1,1]){
-   const rail=MeshBuilder.CreateBox('vehicle-elevator-rail',{width:.8,height:1.2,depth:e.depth},scene);rail.position.set(e.x+side*e.width/2,.7,e.z);rail.material=rim;rail.parent=root;
-   const track=MeshBuilder.CreateBox('vehicle-elevator-track',{width:1.4,height:.12,depth:e.depth*.8},scene);track.position.set(e.x+side*e.width*.28,.87,e.z);track.material=shaft;track.parent=root;
-  }
- }
+ if(mission.vehicleElevator&&!base?.buildings.some(building=>building.kind==='vehicle-elevator'))drawVehicleElevator(scene,'vehicle-elevator',mission.vehicleElevator);
  if(mission.minefields?.length){const red=material('mine-area-red','#de1717');red.alpha=.65;red.disableLighting=true;red.emissiveColor=Color3.FromHexString('#e52720');const edge=material('mine-area-border','#fb3028');edge.emissiveColor=Color3.FromHexString('#9d1912');
  for(const field of mission.minefields){
   const before=new Set(scene.meshes);
@@ -78,6 +71,16 @@ export function makeBase(scene:Scene,mission:MissionDefinition){const material=(
   }
   const root=new TransformNode(`minefield-${field.id}`,scene);for(const mesh of scene.meshes)if(!before.has(mesh))mesh.parent=root;
  }
+ }
+}
+function drawVehicleElevator(scene:Scene,rootName:string,e:{x:number;z:number;width:number;depth:number},facilityId?:string){
+ const material=(name:string,hex:string)=>{const found=scene.getMaterialByName(name) as StandardMaterial|null;if(found)return found;const paint=new StandardMaterial(name,scene);paint.diffuseColor=Color3.FromHexString(hex);paint.specularColor=Color3.Black();return paint;};
+ const metal=material('vehicle-elevator-deck','#737977'),rim=material('vehicle-elevator-rim','#b9a76a'),shaft=material('vehicle-elevator-shaft','#303a37');
+ const root=new TransformNode(rootName,scene);if(facilityId)root.metadata={facilityId};
+ const deck=MeshBuilder.CreateBox('vehicle-elevator-deck',{width:e.width,height:.8,depth:e.depth},scene);deck.position.set(e.x,.4,e.z);deck.material=metal;deck.parent=root;if(facilityId)deck.metadata={facility:'vehicle-elevator',facilityId};
+ for(const side of [-1,1]){
+  const rail=MeshBuilder.CreateBox('vehicle-elevator-rail',{width:.8,height:1.2,depth:e.depth},scene);rail.position.set(e.x+side*e.width/2,.7,e.z);rail.material=rim;rail.parent=root;
+  const track=MeshBuilder.CreateBox('vehicle-elevator-track',{width:1.4,height:.12,depth:e.depth*.8},scene);track.position.set(e.x+side*e.width*.28,.87,e.z);track.material=shaft;track.parent=root;
  }
 }
 function volcanoMaterial(scene:Scene,name:string,hex:string,emissive:boolean){

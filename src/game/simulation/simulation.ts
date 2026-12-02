@@ -13,7 +13,7 @@ import {PARTS,PART_DAMAGE_THRESHOLDS,freshParts,applyPartDamage,intersectParts,m
 import {DEFAULT_MISSION,type MissionDefinition} from '../content/missions/index.ts';
 import type {River,Spawn} from '../content/missions/types.ts';
 import {pitchDarkenTactical,resolveVehicle,MESON_TOWER_DOWN_PITCH_LIMIT,type Faction,type VehicleKind,type VehicleOverride,type VehicleSpec} from '../content/vehicles.ts';
-import {resolveWeapons,allowsLaserHoldFire,HELD_TRIGGER_INTERVAL,MISSILE_HOMING,AI_MISSILE_ACCURACY,ROCKET_TOWER_STILL_SPEED,weaponMountCount,type VehicleWeapon,type LaserWeapon,type MachineGun,type MissileWeapon,VISOM_GUIDANCE} from '../content/weapons.ts';
+import {resolveWeapons,allowsLaserHoldFire,isDesignator,HELD_TRIGGER_INTERVAL,MISSILE_HOMING,AI_MISSILE_ACCURACY,ROCKET_TOWER_STILL_SPEED,weaponMountCount,type VehicleWeapon,type LaserWeapon,type MachineGun,type MissileWeapon,VISOM_GUIDANCE} from '../content/weapons.ts';
 import {steerMissile,homeMissile} from './guided-flight.ts';
 import {isLaser,isMissile,laserRange,laserDamage} from './weapons.ts';
 import {type Difficulty} from '../settings.ts';
@@ -224,6 +224,19 @@ export class Simulation {
     this.emit({type:'mission-radio',text:'rendezvous'});
   }
   private sortieProgress=new Map<string,{nextAt:number;emerged:number}>();
+  private launchProgress=new Map<string,{nextAt:number;seq:number}>();
+  private tickVehicleLaunches(){
+    const launch=this.mission.vehicleElevator?.launch;if(!launch)return;
+    const facility=this.facilities.find(item=>item.id===launch.facilityId);if(!facility?.alive)return;
+    let progress=this.launchProgress.get(launch.facilityId);
+    if(!progress){progress={nextAt:this.time+launch.interval,seq:0};this.launchProgress.set(launch.facilityId,progress);}
+    if(this.time+1e-8<progress.nextAt)return;
+    progress.nextAt=this.time+launch.interval;
+    const prefix=`launch-${launch.facilityId}-`;
+    if(this.units.filter(unit=>unit.alive&&unit.id.startsWith(prefix)).length>=launch.limit)return;
+    progress.seq++;
+    this.units.push(this.spawnVehicle({id:`${prefix}${progress.seq}`,kind:launch.kind,x:facility.x+launch.exit.x,z:facility.z+launch.exit.z,yaw:launch.yaw??0,pilot:true,iff:launch.iff}));
+  }
   private towerCrewProgress=new Map<string,number>();
   private tickTowerCrewArrivals(){
     for(const cue of this.mission.towerCrewArrivals??[]){
@@ -515,7 +528,8 @@ export class Simulation {
     const next=plan.route[0];if(next)this.moveAllyToward(unit,next,0,dt,dist<preferred*.75);else this.coastVehicle(unit,dt);
   }
   private aimAI(unit:Unit,target:SelectionTarget,dt:number){const pitch=Math.atan2(targetHeight(target)-(unit.hoverHeight+unit.spec.height*.6),distance(unit,target));unit.aimPitch=this.isMesonTower(unit)?Math.max(MESON_TOWER_DOWN_PITCH_LIMIT,pitch):pitch;const bearing=Math.atan2(target.x-unit.x,target.z-unit.z),limit=unit.spec.torsoLimit;if(unit.spec.category!=='tower'&&(Math.abs(unit.speed)<.1||this.brakingUnits.has(unit.id))&&Math.abs(angle(bearing-unit.yaw))>limit*.8)unit.yaw+=aiTurnStep(unit.kind,angle(bearing-unit.yaw),dt);const desired=unit.yaw+Math.max(-limit,Math.min(limit,angle(bearing-unit.yaw)));unit.aim+=aiAimTurnStep(unit.kind,angle(desired-unit.aim),dt);unit.aim=unit.yaw+Math.max(-limit,Math.min(limit,angle(unit.aim-unit.yaw)));}
-  private aiWeaponRange(unit:Unit){return Math.max(0,...unit.spec.weapons.map(weapon=>isLaser(weapon)?this.weapons.lasers[weapon].range:isMissile(weapon)?this.weapons.missiles[weapon].speed*this.weapons.missiles[weapon].lifetime:this.weapons.guns[weapon].range));}
+  private weaponReach(weapon:VehicleWeapon){return isLaser(weapon)?this.weapons.lasers[weapon].range:isMissile(weapon)?this.weapons.missiles[weapon].speed*this.weapons.missiles[weapon].lifetime:isDesignator(weapon)?this.mission.mountedLaserSite?.range??0:this.weapons.guns[weapon as MachineGun].range;}
+  private aiWeaponRange(unit:Unit){return Math.max(0,...unit.spec.weapons.map(weapon=>this.weaponReach(weapon)));}
   private tickAllies(dt:number){
     const allies=[...(this.mission.companions??[]).map(member=>this.units.find(u=>u.pilot&&u.personId===member.personId)),...(this.mission.garrison??[]).map(id=>this.units.find(u=>u.id===id))];
     for(const [index,unit] of [...new Set(allies.filter((u):u is Unit=>!!u))].entries()){if(!unit.alive||!unit.pilot||unit===this.mounted)continue;
@@ -587,8 +601,8 @@ export class Simulation {
     if(distance(unit,point)<(spec.ai.minimumRange??0))return;
     if(this.isMesonTower(unit)&&Math.atan2(point.y-(unit.hoverHeight+spec.height*.6),distance(unit,point))<MESON_TOWER_DOWN_PITCH_LIMIT)return;
     let slot=rapidSlot>=0?rapidSlot:(unit.attackCycle+1)%spec.weapons.length;
-    if(rapidSlot<0){for(let i=0;i<spec.weapons.length;i++){const candidate=spec.weapons[slot];if(!candidate||!isLaser(candidate)||!allowsLaserHoldFire(unit.kind,candidate))break;slot=(slot+1)%spec.weapons.length;}unit.attackCycle=slot;}
-    const weapon=spec.weapons[slot];if(!weapon||!this.weaponSlotIntact(unit,weapon,slot)||rapidSlot<0&&isLaser(weapon)&&allowsLaserHoldFire(unit.kind,weapon))return;
+    if(rapidSlot<0){for(let i=0;i<spec.weapons.length;i++){const candidate=spec.weapons[slot];if(candidate&&isDesignator(candidate)){slot=(slot+1)%spec.weapons.length;continue;}if(!candidate||!isLaser(candidate)||!allowsLaserHoldFire(unit.kind,candidate))break;slot=(slot+1)%spec.weapons.length;}unit.attackCycle=slot;}
+    const weapon=spec.weapons[slot];if(!weapon||isDesignator(weapon)||!this.weaponSlotIntact(unit,weapon,slot)||rapidSlot<0&&isLaser(weapon)&&allowsLaserHoldFire(unit.kind,weapon))return;
     if(isMissile(weapon)){
       let fired=false;for(let i=0;i<spec.ai.missileVolley;i++){if((unit.slotAmmo[slot]??0)<=0)break;
         const side=spec.ai.missileVolley===1?1:i%2===0?-1:1,from=this.missileOrigin(unit,weapon,side);
@@ -999,7 +1013,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
   }
   cycleTarget(reverse=false){if(this.passenger)return;const list=this.selectionTargets.filter(u=>u.alive&&u!==this.mounted).sort((a,b)=>distance(a,this.player)-distance(b,this.player));const current=list.findIndex(u=>u.id===this.selected);const index=current<0?(reverse?list.length-1:0):(current+(reverse?-1:1)+list.length)%list.length;this.setTarget(list[index]??null);}
   clearTarget(){this.setTarget(null);}
-  weaponRange(slot:number){if(!this.mounted)return INFANTRY_WEAPONS.PRIF44.range;const weapon=this.mounted.spec.weapons[slot-1];if(!weapon)return 0;return isLaser(weapon)?laserRange(weapon,this.mounted.laserCharge,this.weapons.lasers[weapon]):isMissile(weapon)?this.weapons.missiles[weapon].speed*this.weapons.missiles[weapon].lifetime:this.weapons.guns[weapon].range;}
+  weaponRange(slot:number){if(!this.mounted)return INFANTRY_WEAPONS.PRIF44.range;const weapon=this.mounted.spec.weapons[slot-1];if(!weapon)return 0;return isLaser(weapon)?laserRange(weapon,this.mounted.laserCharge,this.weapons.lasers[weapon]):this.weaponReach(weapon);}
   private attackVisible(from:Vec,target:Vec){
     if(!isFacility(target))return this.lineOfSight(from,target);
     const contact=buildingContact({...from,y:1},{x:target.x,y:targetHeight(target),z:target.z},target),fraction=Math.max(0,(contact??1)-.001);
@@ -1074,9 +1088,11 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
   }
 
   damage(u:Unit|null,amount:number,part:BodyPart='hull',position?:Point3,attacker?:CombatTarget|null,weapon?:string){if(u){if(!u.alive)return;if(amount>0&&attacker===this.mounted)this.notePlayerStrike(u);if(amount>0&&u!==this.mounted&&u.pilot){u.alert=true;if(weapon!=='VISOM'){const threshold=this.mission.assaults?.find(assault=>assault.unitId===u.id)?.retaliateAfterHits;if(threshold){const hits=(this.assaultHitCounts.get(u.id)??0)+1;this.assaultHitCounts.set(u.id,hits);if(hits>=threshold)this.rememberAggressor(u,attacker??null);}else this.rememberAggressor(u,attacker??null);}}const absorbed=Math.min(u.shield,amount);u.shield-=absorbed;const penetrated=amount-absorbed;const previousHealth=u.parts[part];applyPartDamage(u.parts,part,penetrated,u.spec.armor,part==='cockpit'&&!!position&&mercAipUpperTurret(u,position));if(u===this.mounted&&previousHealth>PART_DAMAGE_THRESHOLDS.yellow&&u.parts[part]<=PART_DAMAGE_THRESHOLDS.yellow&&u.parts[part]>PART_DAMAGE_THRESHOLDS.critical)this.pendingDamageWarning=u;if(penetrated>0)u.armor=u.spec.armor*PARTS.reduce((total,key)=>total+u.parts[key],0)/PARTS.length;u.lastHit=this.time;this.emit({type:'hit',unit:u,part,position,weapon});if(u.parts[part]<=0&&(part!=='leftWeapon'&&part!=='rightWeapon'||u.kind==='merc-aip')){const playerWasMounted=this.mounted===u,respawns=this.mission.respawningUnits?.includes(u.id)&&!playerWasMounted;if(this.passenger===u)this.exitPassenger();for(const soldier of this.soldiers)if(soldier.passengerOf===u.id)this.exitPassenger(soldier);for(const soldier of this.soldiers)if(soldier.boardingTarget===u.id)this.cancelBoarding(soldier);if(u.pilot&&!playerWasMounted)this.forceEject(u,'destruction');u.armor=0;u.alive=false;u.pilot=false;u.order=null;u.speed=0;this.retreatDestroyedCompanion(u);if(respawns)this.scheduleRespawn(u);else this.emit({type:'destroy',unit:u});if(playerWasMounted){this.releaseGuidance('destroyed');this.eject();}}}else{if(this.humanHealth<=0)return;const wasAlive=this.humanHealth>0;this.humanHealth=Math.max(0,this.humanHealth-amount);if(wasAlive&&this.humanHealth<=0){this.emit({type:'soldier-death',faction:this.mission.playerFaction,position:position??{x:this.human.x,y:(this.flight?.altitude??this.deckAt(this.human.x,this.human.z))+1,z:this.human.z}});this.status='lost';this.releaseGuidance('destroyed');this.emit({type:'lose'});}}}
-  private weaponInterval(unit:Unit,weapon:VehicleWeapon){return unit.spec.weaponIntervals?.[weapon]??(isMissile(weapon)?this.weapons.missiles[weapon].interval:isLaser(weapon)?this.weapons.lasers[weapon].interval:this.weapons.guns[weapon as MachineGun].interval);}
+  private weaponInterval(unit:Unit,weapon:VehicleWeapon){if(isDesignator(weapon))return INFANTRY_LASER_SITE.cooldown;return unit.spec.weaponIntervals?.[weapon]??(isMissile(weapon)?this.weapons.missiles[weapon].interval:isLaser(weapon)?this.weapons.lasers[weapon].interval:this.weapons.guns[weapon as MachineGun].interval);}
   fire(slot:number){if(this.passenger||this.insideFacility||this.guidedMissile)return;const u=this.mounted;if(u&&!this.unitPowered(u))return;if(!u){this.fireFoot(slot);return;}
-    const index=slot-1,weapon=u.spec.weapons[index];if(!weapon||!this.weaponSlotIntact(u,weapon,index)||u.slotCooldown[index]>0)return;const profile=isLaser(weapon)?this.weapons.lasers[weapon]:null;
+    const index=slot-1,weapon=u.spec.weapons[index];if(!weapon||!this.weaponSlotIntact(u,weapon,index)||u.slotCooldown[index]>0)return;
+    if(isDesignator(weapon)){this.fireMountedLaserSite(u,index);return;}
+    const profile=isLaser(weapon)?this.weapons.lasers[weapon]:null;
     if(profile?u.energy<this.laserEnergyCost(u,weapon as LaserWeapon):(u.slotAmmo[index]??0)<=0)return;
     // A slot waits on its own interval. Another number can fire during that wait, including on the same press.
     const arm=(interval:number)=>{u.cooldown=interval;u.slotCooldown[index]=interval;};
@@ -1204,6 +1220,16 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     const end={x:from.x+direction.x*profile.range,y:from.y+direction.y*profile.range,z:from.z+direction.z*profile.range},speed=profile.speed;
     const projectile:Missile={...from,id:this.nextMissileId++,owner:'player',playerOwned:true,weapon:'EGGER',vx:direction.x*speed,vy:direction.y*speed,vz:direction.z*speed,damage:0,radius:.22,life:profile.range/speed};
     this.missiles.push(projectile);this.emit({type:'shot',from,to:end,weapon:'EGGER',projectileId:projectile.id,position:from});
+  }
+  // Mounted slot whose weapon id is LaserSite. Same one-shot rule as the infantry designator, aimed from the cockpit. Dismounted fire does not reach this.
+  private fireMountedLaserSite(unit:Unit,index:number){
+    const site=this.mission.mountedLaserSite;if(!site)return;
+    unit.slotCooldown[index]=INFANTRY_LASER_SITE.cooldown;
+    const from={x:this.player.x,y:this.eyeHeight,z:this.player.z},direction={x:Math.sin(this.aim)*Math.cos(this.pitch),y:Math.sin(this.pitch),z:Math.cos(this.aim)*Math.cos(this.pitch)};
+    const end={x:from.x+direction.x*site.range,y:from.y+direction.y*site.range,z:from.z+direction.z*site.range};
+    const hit=this.facilityShot(from,end,.2),listed=!!hit&&site.facilityIds.includes(hit.facility.id);
+    this.emit({type:'shot',unit,from,to:hit?.point??end,weapon:'LaserSite',position:from});
+    if(listed&&hit)this.damageFacility(hit.facility,hit.facility.health,hit.point);
   }
   // One trigger removes the listed facility's remaining health. Unlisted buildings, a blocked ray, and a shot past range stay intact. This does not script-kill a companion.
   private fireFootLaserSite(){
@@ -1472,7 +1498,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
   tick(dt:number,input:Input){if(this.status!=='running')return;this.brakingUnits.clear();if(this.passenger)input={forward:false,back:false,left:false,right:false,boost:false,stop:false,fire1:input.fire1,fire2:input.fire2,fire3:input.fire3,fire4:input.fire4};dt=Math.min(dt,.05);this.time+=dt;const respawned=new Set<string>();for(const [id,readyAt] of this.pendingRespawns)if(this.time>=readyAt){const unit=this.units.find(candidate=>candidate.id===id&&!candidate.alive);if(unit){this.respawnVehicle(unit);respawned.add(id);}else this.pendingRespawns.delete(id);}
     for(const unit of this.units)if(unit.spec.category==='hovercraft'){unit.hoverHeight-=this.deckUnder.get(unit.id)??0;this.deckUnder.set(unit.id,0);const shape=VEHICLE_SHAPES[unit.kind],landed=-(unit.spec.height*.6+shape.hull.y-shape.hull.h/2),previousYaw=this.hoverYaw.get(unit.id),turning=previousYaw!==undefined&&Math.abs(angle(unit.yaw-previousYaw))>1e-4;this.hoverYaw.set(unit.id,unit.yaw);const moving=!unit.hoverDisabled&&(Math.abs(unit.speed)>.1||turning),goal=moving?unit.spec.hoverHeight??0:landed;unit.hoverHeight+=Math.sign(goal-unit.hoverHeight)*Math.min(Math.abs(goal-unit.hoverHeight),dt*1.5);}
     this.applyDeckAltitude();
-    this.tickPickups();this.tickInfantrySorties();this.tickTowerCrewArrivals();
+    this.tickPickups();this.tickInfantrySorties();this.tickTowerCrewArrivals();this.tickVehicleLaunches();
     const fireDown=[input.fire1,input.fire2,!!input.fire3,!!input.fire4],firePressed=fireDown.map((down,i)=>down&&!this.fireHeld[i]);this.fireHeld=fireDown;
     for(const soldier of this.soldiers)if(soldier.insideFacility){const facility=this.facilities.find(f=>f.id===soldier.insideFacility);if(facility?.alive){soldier.x=facility.x;soldier.z=facility.z;}else if(soldier.alive){soldier.health=0;soldier.alive=false;}}
     for(const soldier of this.soldiers)if(soldier.boardingTarget){const carrier=this.units.find(u=>u.id===soldier.boardingTarget);if(!this.validBoarding(soldier,carrier))this.cancelBoarding(soldier);}

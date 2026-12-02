@@ -11,6 +11,7 @@ const FACILITY_HOLOGRAMS:Record<FacilityType,{label:string;command:boolean}>={
  'shield-generator':{label:'シールドジェネレーター',command:false},
  'sweep-turret':{label:'スイープタレット',command:false},
  volcano:{label:'火山',command:false},
+ 'vehicle-elevator':{label:'発進用エレベーター',command:false},
 };
 export function facilityHologramSvg(kind:Facility['facilityType']){
  const {command,label}=FACILITY_HOLOGRAMS[kind];

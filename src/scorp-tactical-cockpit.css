@@ -5,13 +5,13 @@
 .scorp-tactical-cockpit #cockpit{box-shadow:0 0 0 100vmax #000;overflow:hidden}
 .scorp-tactical-cockpit .scorp-tactical-shell{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .scorp-tactical-cockpit .cockpit-shell,.scorp-tactical-cockpit .darken-sentry-shell,.scorp-tactical-cockpit .scorp-sentry-shell,.scorp-tactical-cockpit .union-tactical-shell,.scorp-tactical-cockpit .merc-reference,.scorp-tactical-cockpit .merc-assault-reference,.union-assault-shell,.scorp-tactical-cockpit .meson-reference,.scorp-tactical-cockpit .scorp-meson-reference,.scorp-tactical-cockpit .asv-cockpit-shell,.scorp-tactical-cockpit .scorp-cockpit-shell,.scorp-tactical-cockpit .cockpit-reference-metal,.scorp-tactical-cockpit .cockpit-well-underlay,.scorp-tactical-cockpit .cockpit-grain,.scorp-tactical-cockpit .overhead-display,.scorp-tactical-cockpit #cockpit>.canopy,.scorp-tactical-cockpit #cockpit>.pillar,.scorp-tactical-cockpit #cockpit>.dashboard,.scorp-tactical-cockpit #cockpit>.dash-rim{display:none}
-.scorp-tactical-cockpit .weapon-panel{inset:0;width:100%;height:100%;min-height:0;padding:0;border:0;background:none;box-shadow:none;font:1.55cqw/1 "Courier New",monospace;z-index:3}
+.scorp-tactical-cockpit .weapon-panel{inset:0;width:100%;height:100%;min-height:0;padding:0;border:0;background:none;box-shadow:none;font:1.55cqw/1 "Courier New",monospace;z-index:45}
 .scorp-tactical-cockpit .weapon-panel>div{position:absolute;left:1%;top:3.2%;display:flex;align-items:center;gap:2%;width:24.5%;height:4.2%;margin:0;white-space:nowrap}
 .scorp-tactical-cockpit .weapon-panel>div:nth-child(2){top:8.5%}
 .scorp-tactical-cockpit .weapon-panel>div:nth-child(3){left:74%;top:3.2%}
 .scorp-tactical-cockpit .weapon-panel>div:nth-child(4){left:74%;top:8.5%}
 .scorp-tactical-cockpit .weapon-panel i{order:0;padding:0 .2em;margin:0;border:1px solid #4dff28;font-size:1.35cqw;line-height:1.15}
-.scorp-tactical-cockpit .weapon-panel b{order:1;width:5em;font-weight:400}
+.scorp-tactical-cockpit .weapon-panel b{order:1;width:auto;min-width:4.2em;font-weight:400}
 .scorp-tactical-cockpit .weapon-panel span[id^=ammo]{order:4;margin-left:auto;float:none;font-size:1.3cqw;color:#67ff32}
 .scorp-tactical-cockpit .weapon-panel>div[data-state=empty]{opacity:.4}
 .scorp-tactical-cockpit .iff-display{left:47%;top:8%;width:6%;height:4%;padding:0;transform:none;border:0;background:#000;display:flex;align-items:center;justify-content:center;font-size:0;z-index:3}
@@ -35,7 +35,8 @@
 .scorp-tactical-cockpit #radar{left:0;top:0;width:100%;height:100%}
 .scorp-tactical-cockpit .radar-instrument .micro{display:block;position:absolute;bottom:2%;left:2%;top:auto;z-index:3;font-size:.7cqw;letter-spacing:0}
 .scorp-tactical-cockpit #pingLight,.scorp-tactical-cockpit .telemetry,.scorp-tactical-cockpit #squadOrders{display:none}
-.scorp-tactical-cockpit .objectives,#station.scorp-tactical-cockpit.mounted .objectives,#station.scorp-tactical-cockpit.external-view .objectives{display:block;top:64px;left:50%;right:auto;width:min(760px,82vw);transform:translateX(-50%);transform-origin:center top;z-index:40;padding:6px 12px;background:#071407ee;border:1px solid #2aef17;font-size:12px;line-height:1.45;letter-spacing:0;white-space:normal;text-align:left}
+.scorp-tactical-cockpit .objectives,#station.scorp-tactical-cockpit.mounted .objectives,#station.scorp-tactical-cockpit.external-view .objectives{display:block;top:calc((100% - 38px - var(--scorp-tactical-height)) / 2 + var(--scorp-tactical-height) * .15);left:50%;right:auto;width:calc(var(--scorp-tactical-width) * .46);transform:translateX(-50%);transform-origin:center top;z-index:40;padding:6px 12px;background:#071407ee;border:1px solid #2aef17;font-size:12px;line-height:1.45;letter-spacing:0;white-space:normal;text-align:left}
+.scorp-tactical-cockpit #notice{top:calc((100% - 38px - var(--scorp-tactical-height)) / 2 + var(--scorp-tactical-height) * .31);max-width:calc(var(--scorp-tactical-width) * .46);white-space:normal;text-align:center;z-index:41}
 .scorp-tactical-cockpit .objectives:has(#missionObjectives:empty){display:none}
 .scorp-tactical-cockpit .compass{top:53%;left:50%;width:23%;font-size:0;color:#55ff2a}
 .scorp-tactical-cockpit .compass .ticks{display:block;font-size:1.8cqw;letter-spacing:.35em;line-height:.7}

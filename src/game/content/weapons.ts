@@ -29,9 +29,9 @@ export const INFANTRY_WEAPONS={
   // EGGER ballistics and capacity are provisional, pending original-game measurements.
   EGGER:{range:100,speed:60,cooldown:10,ammo:5},
 } as const;
-// On-foot designator. A mission opts in with footWeapons.laserSite. This is not a vehicle laser.
-// The 4-5 helmet frame shows the charge bar at 0. That frame is spent, not the charge at mission start.
-// The recharge time is unmeasured.
+// Designator. On foot, a mission opts in with footWeapons.laserSite. Mounted, the vehicle lists LaserSite and the mission sets mountedLaserSite.
+// This is not a vehicle laser profile. The 4-5 helmet frame shows the charge bar at 0. That frame is spent, not the charge at mission start.
+// The recharge time is unmeasured. The 3-4 cockpit "1" is the same ready readout, not a round count.
 export const INFANTRY_LASER_SITE={cooldown:1,displayName:'LaserSite'} as const;
 // VISOM flight speed in m/s; lifetime below preserves the 1000 m range.
 export const VISOM_SPEED=96;
@@ -53,7 +53,10 @@ export const MISSILES={
 export const MACHINE_GUNS={FLECH:{range:150,interval:.45,damage:3,infantryDamage:4.5},DASY:{range:180,interval:MACHINE_GUN_INTERVAL,damage:4,infantryDamage:6},TCREAP:{range:160,interval:MACHINE_GUN_INTERVAL,damage:3,infantryDamage:4.5,projectileSpeed:60},'3cREAP':{range:160,interval:.4,damage:3,infantryDamage:4.5,projectileSpeed:40},zWASP:{range:180,interval:MACHINE_GUN_INTERVAL,damage:3,infantryDamage:4.5,projectileSpeed:60}};
 export type MachineGun=keyof typeof MACHINE_GUNS;
 export type MissileWeapon=keyof typeof MISSILES;
-export type VehicleWeapon=LaserWeapon|MachineGun|MissileWeapon;
+// Mission loadout only. Not a flying laser and not a gun. See mountedLaserSite and footWeapons.laserSite.
+export type DesignatorWeapon='LaserSite';
+export type VehicleWeapon=LaserWeapon|MachineGun|MissileWeapon|DesignatorWeapon;
+export function isDesignator(weapon:string):weapon is DesignatorWeapon{return weapon==='LaserSite';}
 export type LaserSpec={hitPadding?:number;chargeEffect?:'damage';range:number;minRange?:number;recharge:number;movingRechargeFactor:number;interval:number;energy:number;damage:number;speed:number};
 export type GunSpec={projectileSpeed?:number;infantryDamage?:number;range:number;interval:number;damage:number};
 export type MissileSpec={interval:number;infantryBlastDamage?:number;infantryBlastRadius?:number;speed:number;damage:number;radius:number;lifetime:number};

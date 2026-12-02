@@ -1,4 +1,4 @@
-import type {MissionDefinition} from './types.ts';
+import type {MissionDefinition,Spawn} from './types.ts';
 
 // Validate authoring references before constructing a simulation or a briefing.
 export function validateMissions(missions:readonly MissionDefinition[]):string[]{
@@ -10,6 +10,7 @@ export function validateMissions(missions:readonly MissionDefinition[]):string[]
   if(mission.footWeapons?.egger&&(!Number.isInteger(mission.footWeapons.egger.ammo)||mission.footWeapons.egger.ammo<1))fail('foot EGGER ammo must be a positive integer');
   const unique=(values:readonly (string|number)[],label:string)=>{const seen=new Set<string|number>();for(const value of values){if(seen.has(value))fail(`duplicate ${label}: ${value}`);seen.add(value);}return seen;};
   if(mission.footWeapons?.laserSite){const site=mission.footWeapons.laserSite;if(!Number.isFinite(site.range)||site.range<=0)fail('laser site range must be positive');if(!site.facilityIds.length)fail('laser site has no facilities');unique(site.facilityIds,'laser site facility ID');for(const id of site.facilityIds)if(!mission.base?.buildings.some(building=>building.id===id))fail(`laser site references missing facility: ${id}`);}
+  if(mission.mountedLaserSite){const site=mission.mountedLaserSite;if(!Number.isFinite(site.range)||site.range<=0)fail('mounted laser site range must be positive');if(!site.facilityIds.length)fail('mounted laser site has no facilities');unique(site.facilityIds,'mounted laser site facility ID');for(const id of site.facilityIds)if(!mission.base?.buildings.some(building=>building.id===id))fail(`mounted laser site references missing facility: ${id}`);}
   const allUnits=[...mission.units,...(mission.rendezvous?.units??[])];
   const units=unique(allUnits.map(u=>u.id),'unit ID');
   const conditionalUnits=new Set(mission.units.filter(unit=>unit.difficulties).map(unit=>unit.id));
@@ -22,7 +23,10 @@ export function validateMissions(missions:readonly MissionDefinition[]):string[]
   unique(mission.objectives.map(o=>o.id),'objective ID');
   const people=unique([...allUnits.flatMap(u=>u.personId?[u.personId]:[]),...(mission.personnel??[]).map(p=>p.personId)],'person ID');
   if(mission.rendezvous){const meeting=mission.rendezvous;if(!waypoints.has(meeting.waypointId))fail(`rendezvous references missing waypoint: ${meeting.waypointId}`);if(!meeting.units.length)fail('rendezvous needs units');for(const unit of meeting.units)if(!unit.personId||!mission.companions?.some(member=>member.personId===unit.personId&&member.unitId===unit.id))fail(`rendezvous unit lacks matching companion: ${unit.id}`);}
-  if(mission.vehicleElevator){const e=mission.vehicleElevator;if(![e.x,e.z,e.width,e.depth].every(Number.isFinite)||e.width<=0||e.depth<=0)fail('invalid vehicle elevator');}
+  if(mission.vehicleElevator){const e=mission.vehicleElevator;if(![e.x,e.z,e.width,e.depth].every(Number.isFinite)||e.width<=0||e.depth<=0)fail('invalid vehicle elevator');
+   if(e.launch){const launch=e.launch;if(!mission.base?.buildings.some(building=>building.id===launch.facilityId&&building.kind==='vehicle-elevator'))fail(`vehicle launch references missing elevator: ${launch.facilityId}`);if(!Number.isFinite(launch.interval)||launch.interval<=0)fail('vehicle launch interval must be positive');if(!Number.isInteger(launch.limit)||launch.limit<1)fail('vehicle launch limit must be a positive integer');if(!/^[0-7]{4}$/.test(launch.iff))fail('vehicle launch has invalid IFF');if(![launch.exit.x,launch.exit.z,launch.yaw??0].every(Number.isFinite))fail('vehicle launch exit is not finite');}}
+  const designatorEquipped=(unit:Spawn)=>!!(unit.overrides?.weapons?.includes('LaserSite')||!unit.overrides?.weapons&&mission.vehicleOverrides?.[unit.kind]?.weapons?.includes('LaserSite'));
+  if([...mission.units,...(mission.rendezvous?.units??[])].some(designatorEquipped)&&!mission.mountedLaserSite)fail('LaserSite equipment needs a mounted laser site');
   if(mission.shieldProtectionRadius!==undefined&&(!Number.isFinite(mission.shieldProtectionRadius)||mission.shieldProtectionRadius<=0))fail('invalid shield protection radius');
   const unitRef=(id:string,label:string)=>{if(!units.has(id))fail(`${label} references missing unit: ${id}`);else if(conditionalUnits.has(id))fail(`${label} references difficulty-limited unit: ${id}`);};
   unitRef(mission.assignedUnitId,'assignedUnitId');

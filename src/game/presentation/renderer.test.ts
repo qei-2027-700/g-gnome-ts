@@ -254,9 +254,15 @@ test('3-4 elevator appears and mine control destruction hides the minefield and 
  const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512});
  try{
   const sim=new Simulation('Easy',MISSION_3_4),world=new World({} as HTMLCanvasElement,sim,engine);
-  const elevator=world.scene.getTransformNodeByName('vehicle-elevator');
+  const elevator=world.scene.getTransformNodeByName('facility-ur-alr-elevator');
   const minefield=world.scene.getTransformNodeByName('minefield-ur-alr-approach');
   assert.ok(elevator?.getChildMeshes().some(mesh=>mesh.name==='vehicle-elevator-deck'));
+  assert.equal(elevator?.isEnabled(),true);
+  const pad=sim.facilities.find(facility=>facility.id==='ur-alr-elevator')!;
+  sim.damageFacility(pad,pad.health,{x:pad.x,y:3,z:pad.z});
+  world.update(.3);
+  assert.equal(elevator?.isEnabled(),false);
+  assert.equal(world.scene.getTransformNodeByName(`facility-${pad.id}-ruin`)?.isEnabled(),true);
   assert.equal(minefield?.isEnabled(),true);
   assert.ok(minefield?.getChildMeshes().some(mesh=>mesh.name==='red-minefield'));
   assert.equal(minefield?.getChildMeshes().filter(mesh=>mesh.name==='minefield-red-mark').length,0);
@@ -280,7 +286,7 @@ test('3-4 elevator appears and mine control destruction hides the minefield and 
   world.scene.dispose();
  }finally{engine.dispose();}
 });
-test('Darken Sentry has a gold body, blue face, separate green pods and thick legs',async()=>{
+test('Darken Sentry has a gold body, blue face, separate green pods and narrow legs',async()=>{
  const {VEHICLE_SHAPES}=await import('../content/vehicles.ts');
  const {hologramSvg}=await import('./hologram.ts');
  const {intersectParts}=await import('../simulation/parts.ts');
@@ -306,6 +312,9 @@ test('Darken Sentry has a gold body, blue face, separate green pods and thick le
   assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken blue dorsal fin').length,0);
   assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken head spike').length,2);
   assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken hip red').length,2);
+  assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken rear plate').length,1);
+  assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken rear mark').length,2);
+  assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken hip rib').length,4);
   assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken pod port').length,16);
   assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken knee armor').length,2);
   assert.equal(rig.root.getChildMeshes().filter(mesh=>mesh.name==='darken foot claw').length,6);
@@ -1549,8 +1558,8 @@ test('3-4 terrain renders both blocked color regions and projects the player ont
  const {projectMapImagePoint}=await import('./mission-map.ts');
  const preview=MISSION_3_4.briefingPresentation!.mapPreview!;
  const point=projectMapImagePoint(preview,MAP_3_4_POINTS.bridge)!;
- assert.ok(Math.abs(point.x-(131-MAP_3_4_SOURCE.x)/MAP_3_4_SOURCE.width)<1e-9);
- assert.ok(Math.abs(point.y-(201-MAP_3_4_SOURCE.y)/MAP_3_4_SOURCE.height)<1e-9);
+ assert.ok(Math.abs(point.x-(141-MAP_3_4_SOURCE.x)/MAP_3_4_SOURCE.width)<1e-9);
+ assert.ok(Math.abs(point.y-(193-MAP_3_4_SOURCE.y)/MAP_3_4_SOURCE.height)<1e-9);
  const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4});
  try{
   const sim=new Simulation('Easy',MISSION_3_4),world=new World({} as HTMLCanvasElement,sim,engine);

@@ -4,6 +4,7 @@ import type {Cliff,Terrain} from './types.ts';
 // Origin pixel (220, 234) is world (0, 0). The provisional scale is 4 m per pixel for the whole field.
 // Each 4 px cell becomes a slope or a plateau only when at least 14 of its 16 pixels match that color.
 // Blue water and the yellow endpoint stay walkable. Bright yellow-green is an impassable slope.
+// The pale bridge mark on the map is not a slope. The rectangle that covered only that mark was removed.
 // Dark green is an impassable plateau. Same-kind runs are merged into axis-aligned rectangles.
 // The rectangles stair-step along the painted edges. This is not a pixel-perfect outline.
 const MAP_3_4_CLIFFS:readonly Cliff[]=[
@@ -119,7 +120,6 @@ const MAP_3_4_CLIFFS:readonly Cliff[]=[
  {id:'3-4-slope-110',x:72,z:136,width:112,depth:16,height:72,surface:'slope'},
  {id:'3-4-slope-111',x:320,z:136,width:224,depth:16,height:72,surface:'slope'},
  {id:'3-4-slope-112',x:-344,z:128,width:16,depth:32,height:72,surface:'slope'},
- {id:'3-4-slope-113',x:-296,z:128,width:16,depth:32,height:72,surface:'slope'},
  {id:'3-4-slope-114',x:-608,z:120,width:192,depth:16,height:72,surface:'slope'},
  {id:'3-4-plateau-115',x:24,z:120,width:16,depth:16,height:42,surface:'plateau'},
  {id:'3-4-slope-116',x:80,z:120,width:96,depth:16,height:72,surface:'slope'},
@@ -321,7 +321,7 @@ const MAP_3_4_CLIFFS:readonly Cliff[]=[
 export const MAP_3_4_SOURCE={x:44,y:58,width:352,height:352,step:4,metersPerPixel:4} as const;
 export const map34PixelToWorld=(px:number,py:number)=>({x:(px-220)*MAP_3_4_SOURCE.metersPerPixel,z:(234-py)*MAP_3_4_SOURCE.metersPerPixel});
 export const MAP_3_4_POINTS={
- bridge:map34PixelToWorld(131,201),
+ bridge:map34PixelToWorld(141,193),
  waypoint2:map34PixelToWorld(242,346),
  waypoint3:map34PixelToWorld(333,356),
  finalBase:map34PixelToWorld(350,369),
@@ -339,7 +339,7 @@ export const MAP_3_4_POINTS={
 
 const riverPixels=[
  [229,85],[204,85],[180,84],[154,84],[141,89],[128,86],[118,98],
- [115,120],[119,146],[130,169],[133,190],[130,207],[120,229],
+ [115,120],[119,146],[140,169],[141,190],[140,207],[120,229],
  [110,250],[102,274],[98,302],[95,326],[99,350],[118,379],
 ] as const;
 

@@ -5,16 +5,16 @@ const originalMap=new URL('../../../../assets/map/1-4/1-4-map.png',import.meta.u
 const P=MAP_1_4_POINTS;
 
 // Cream ridges are traced from the mission-select map. Meters, health, IFF,
-// counts and the north start are provisional. One of each named defender.
+// counts are provisional. The start is the yellow cross. One of each named defender.
 export const MISSION_1_4:MissionDefinition={
  id:'1-4',title:'LATLON',
  subtitle:{ja:'Latlon通信基地',en:'Latlon communication base'},
- briefing:{ja:'中央西のDarken Latlon通信基地へ入り、任務を完了する。入るには南西のシールドジェネレーターを破壊する。基地の周囲にミーゾン・ガードタワー、セントリー、無人のTD、電力プラントがある。シールド設備の近くにロケットタワーとセントリーがいる。',en:'Enter the Darken Latlon communication base west of center to complete the mission. Destroy the shield generator to the southwest before entering. A meson guard tower, a sentry, an empty TD and a power plant stand around the base. A rocket tower and a sentry stand near the shield facility.'},
- startHint:{ja:'Union TD HAWCに搭乗済み。北の谷から南を向いている。明るい尾根は歩けない。緑の点は通信基地。南西のシールドジェネレーターを壊してから基地へ入る。',en:'You start aboard a Union TD HAWC in the north valley, facing south. Bright ridges cannot be crossed. The green dot is the communication base. Destroy the southwest shield generator, then enter the base.'},
+ briefing:{ja:'中央西のDarken Latlon通信基地へ入り、任務を完了する。入るには南のシールドジェネレーターを破壊する。基地の周囲にミーゾン・ガードタワー、セントリー、無人のTD、電力プラントがある。シールド設備の近くにロケットタワーとセントリーがいる。',en:'Enter the Darken Latlon communication base west of center to complete the mission. Destroy the shield generator on the south side before entering. A meson guard tower, a sentry, an empty TD and a power plant stand around the base. A rocket tower and a sentry stand near the shield facility.'},
+ startHint:{ja:'Union TD HAWCに搭乗済み。地図の黄色い十字から南を向いている。明るい尾根は歩けない。緑の点は通信基地。南のシールドジェネレーターを壊してから基地へ入る。',en:'You start aboard a Union TD HAWC on the yellow cross, facing south. Bright ridges cannot be crossed. The green dot is the communication base. Destroy the shield generator on the south side, then enter the base.'},
  success:{ja:'Darken Latlon通信基地へ入った。',en:'Entered the Darken Latlon communication base.'},
- radio:{ja:'南西のシールドジェネレーターを破壊し、Darken Latlon通信基地へ入れ。',en:'Destroy the southwest shield generator and enter the Darken Latlon communication base.'},
+ radio:{ja:'南のシールドジェネレーターを破壊し、Darken Latlon通信基地へ入れ。',en:'Destroy the shield generator on the south side and enter the Darken Latlon communication base.'},
  briefingPresentation:{mapPreview:{src:originalMap,width:1780,height:1336,viewBox:`${MAP_1_4_SOURCE.x} ${MAP_1_4_SOURCE.y} ${MAP_1_4_SOURCE.width} ${MAP_1_4_SOURCE.height}`,label:{ja:'原作の1-4任務地図',en:'Original mission 1-4 map'},mapProjection:{pixelOrigin:{x:636,y:394},worldOrigin:{x:0,z:0},pixelPerWorldX:{x:.25,y:0},pixelPerWorldZ:{x:0,y:-.25}}},entries:[
-  {label:{ja:'Darken Latlon通信基地に入る',en:'Enter the Darken Latlon communication base'},detail:{ja:'南西のシールドジェネレーターを破壊するまで、同じ軍の施設には入れない。',en:'Same-faction facilities stay closed until the southwest shield generator is destroyed.'}},
+  {label:{ja:'Darken Latlon通信基地に入る',en:'Enter the Darken Latlon communication base'},detail:{ja:'南のシールドジェネレーターを破壊するまで、同じ軍の施設には入れない。',en:'Same-faction facilities stay closed until the shield generator on the south side is destroyed.'}},
  ]},
  playerFaction:'union',initialIff:'2620',factionCodes:{union:'2620',darken:'6707'},
  player:{x:P.start.x,z:P.start.z},initialYaw:Math.PI,assignedUnitId:'player-td',startMountedUnitId:'player-td',initialView:'first-person',completionEnabled:true,

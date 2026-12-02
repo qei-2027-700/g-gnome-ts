@@ -2161,10 +2161,9 @@ test('1-4 traces the bright ridges and places the Latlon west of center',()=>{
  assert.equal(mission.assaults,undefined);assert.equal(mission.radioTriggers,undefined);assert.deepEqual(mission.bgm,{start:{trackId:'bgm-betrayal',delay:0}});
  assert.equal(mission.objectives.length,1);assert.equal(mission.objectives[0]!.type,'board-facility');
  assert.equal(mission.briefingPresentation?.entries.length,mission.objectives.length);
+ assert.deepEqual(MAP_1_4_POINTS.start,map14PixelToWorld(570,256));
  assert.deepEqual(mission.player,MAP_1_4_POINTS.start);assert.deepEqual({x:player.x,z:player.z},MAP_1_4_POINTS.start);
- const ahead=(point:{x:number;z:number})=>(point.x-player.x)*Math.sin(player.yaw)+(point.z-player.z)*Math.cos(player.yaw);
- const opening=mission.terrain.cliffs!.find(cliff=>cliff.id===MAP_1_4_OPENING_CLIFF)!;
- assert.ok(ahead(opening)>0,'the traced ridge south of the start fills the opening view');
+ assert.equal(insideCliff(MAP_1_4_POINTS.start),false);
  assert.equal(mission.terrain.cliffs!.length,182);
  assert.ok(insideCliff(MAP_1_4_SAMPLES.bright),'a bright sample sits on a cliff');
  assert.equal(insideCliff(MAP_1_4_SAMPLES.valley),false);
@@ -2173,11 +2172,12 @@ test('1-4 traces the bright ridges and places the Latlon west of center',()=>{
  assert.equal(latlon.facilityType,'comm-array');assert.equal(latlon.boardable,true);assert.equal(latlon.faction,'darken');
  assert.ok(latlon.x<0&&Math.abs(latlon.z)<40,'the Latlon stands west of center');
  assert.ok(Math.hypot(latlon.x-MAP_1_4_POINTS.greenDot.x,latlon.z-MAP_1_4_POINTS.greenDot.z)<8,'the Latlon sits on the green-dot cell');
- assert.ok(shield.x<latlon.x&&shield.z<latlon.z,'the shield generator is southwest of the Latlon');
+ assert.ok(shield.z<latlon.z-400&&shield.x>-400,'the shield generator stands on the south side of the valley');
  assert.equal(shield.facilityType,'shield-generator');assert.equal(shield.boardable,false);assert.equal(power.facilityType,'power-plant');
- const preview=mission.briefingPresentation!.mapPreview!,dot=projectMapImagePoint(preview,MAP_1_4_POINTS.greenDot)!,mark=projectMapImagePoint(preview,latlon)!;
+ const preview=mission.briefingPresentation!.mapPreview!,dot=projectMapImagePoint(preview,MAP_1_4_POINTS.greenDot)!,mark=projectMapImagePoint(preview,latlon)!,spawn=projectMapImagePoint(preview,MAP_1_4_POINTS.start)!;
  assert.ok(Math.abs(dot.x-(501-366)/540)<1e-6&&Math.abs(dot.y-(398-124)/540)<1e-6);
  assert.ok(Math.abs(mark.x-dot.x)<8/540&&Math.abs(mark.y-dot.y)<8/540);
+ assert.ok(Math.abs(spawn.x-(570-366)/540)<1e-6&&Math.abs(spawn.y-(256-124)/540)<1e-6,'the start X sits on the yellow cross');
  for(const id of ['base-meson','base-sentry','spare-td']){
   const unit=s.units.find(u=>u.id===id)!;
   assert.ok(Math.hypot(unit.x-latlon.x,unit.z-latlon.z)<110,`${id} stays near the Latlon`);

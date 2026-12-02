@@ -2,7 +2,7 @@ import type {Cliff} from './types.ts';
 
 // Source: assets/map/1-4/1-4-map.png. Terrain inset is x=366, y=124, 540×540.
 // A 4px cell is impassable when at least half its pixels have luminance >= 150.
-// The yellow cross cursor is left out. 4 m/px is provisional. Image up is north.
+// The yellow cross is not a ridge. Its center is the start. 4 m/px is provisional. Image up is north.
 // Cream bands are solid boxes. The dimmer tan halo stays walkable, and curves become rectangles.
 export const MAP_1_4_SOURCE={x:366,y:124,width:540,height:540,step:4,metersPerPixel:4} as const;
 export const MAP_1_4_ORIGIN={x:636,y:394} as const;
@@ -14,10 +14,10 @@ export const MAP_1_4_POINTS={
  baseSentry:{x:-576,z:-80},
  spareTd:{x:-480,z:-48},
  power:{x:-480,z:16},
- shield:{x:-896,z:-208},
- rocket:{x:-928,z:-160},
- shieldSentry:{x:-944,z:-240},
- start:{x:0,z:832},
+ shield:{x:-112,z:-688},
+ rocket:{x:-80,z:-640},
+ shieldSentry:{x:-168,z:-640},
+ start:map14PixelToWorld(570,256),
 } as const;
 export const MAP_1_4_SAMPLES={bright:map14PixelToWorld(548,190),valley:map14PixelToWorld(509,398)} as const;
 export const MAP_1_4_OPENING_CLIFF='ridge-09';

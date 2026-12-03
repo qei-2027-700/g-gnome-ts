@@ -18,6 +18,7 @@ export function validateSettings(raw:unknown): Settings {
     if(stored.lookUp==='ArrowUp')stored.lookUp='PageUp';
     if(stored.lookDown==='ArrowDown')stored.lookDown='PageDown';
     if(stored.stop==='Space')stored.stop='Enter';
+    for(const key of Object.keys(stored))if(stored[key]==='KeyY')delete stored[key];
     const merged={...d.bindings,...stored};
     const spareKeys=['Digit5','Digit6','Digit7','Digit8','Digit9','KeyL','KeyH','KeyV','KeyK','KeyN','KeyM'];
     for(const action of Object.keys(DEFAULT_BINDINGS))if(!(action in stored)&&Object.values(stored).includes(merged[action])){const spare=spareKeys.find(key=>!Object.values(merged).includes(key));if(spare)merged[action]=spare;}

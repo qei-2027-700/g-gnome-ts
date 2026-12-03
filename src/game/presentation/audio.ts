@@ -36,8 +36,6 @@ export const RADIO_RESPONSE_STAGGER_SECONDS=.18;
 export class GameAudio {
   private occupiedUtterance:SpeechSynthesisUtterance|null=null;
   private afterOccupied:(()=>void)|null=null;
-  private echoSynth:SpeechSynthesis|null=null;
-  private echoTimer:ReturnType<typeof setTimeout>|undefined;
   sayMinefieldFound(){this.sayAlert('地雷原を発見','Minefield detected.','solemn');}
   sayOccupied(){
     if(!('speechSynthesis'in window)||!this.settings.voice)return;
@@ -294,22 +292,10 @@ export class GameAudio {
     return u;
   }
   private cancelSpeech(){
-    if(this.echoTimer!==undefined){clearTimeout(this.echoTimer);this.echoTimer=undefined;}
-    this.echoSynth?.cancel();
     if('speechSynthesis'in window)speechSynthesis.cancel();
   }
   private speakSystem(utterance:SpeechSynthesisUtterance){
     speechSynthesis.speak(utterance);
-    if(typeof document==='undefined')return;
-    if(!this.echoSynth){const frame=document.createElement('iframe');frame.hidden=true;frame.setAttribute('aria-hidden','true');document.body.append(frame);this.echoSynth=frame.contentWindow?.speechSynthesis??null;}
-    const other=this.echoSynth;if(!other)return;
-    if(this.echoTimer!==undefined)clearTimeout(this.echoTimer);
-    other.cancel();
-    const echo=new SpeechSynthesisUtterance(utterance.text);
-    echo.lang=utterance.lang;echo.rate=utterance.rate;echo.pitch=Math.max(.5,utterance.pitch*.94);echo.volume=Math.min(1,utterance.volume*.62);
-    const voices=other.getVoices().filter(voice=>voice.lang.startsWith(echo.lang.slice(0,2)));
-    echo.voice=voices.find(voice=>voice.name===utterance.voice?.name)??voices.find(voice=>/Kyoko|Samantha|female|女性|O-Ren/i.test(voice.name))??voices[0]??null;
-    this.echoTimer=setTimeout(()=>{this.echoTimer=undefined;other.speak(echo);},40);
   }
   say(ja:string,en:string,profile:VoiceProfile='young',priority=false){
     if(!('speechSynthesis'in window)||!this.settings.voice)return;

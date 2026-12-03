@@ -141,7 +141,8 @@ export function hologramSvg(kind:VehicleKind,parts:PartState=freshParts(),crewNa
  const label=crewName?`<g data-role="crew-name"><rect x="${80-labelWidth/2}" y="${labelY-9}" width="${labelWidth}" height="12" fill="#001006"/><text x="80" y="${labelY}" text-anchor="middle" font-family="monospace" font-size="9" fill="${crewColor}" textLength="${labelWidth-6}" lengthAdjust="spacingAndGlyphs">${safeName}</text></g>`:'';
  const fillOpacity=kind==='scorp-tactical'||kind==='scorp-rocket-tower'||kind==='merc-rocket-tower'?'.26':'.08';
  const draw=(part:BodyPart)=>`<path data-part="${part}" d="${paths[part]}" fill="${partColor(parts[part])}" fill-opacity="${fillOpacity}" stroke="${partColor(parts[part])}" stroke-width="1.6" stroke-linejoin="round"/>`;
- return `<svg viewBox="0 0 160 110" aria-hidden="true"><g data-hologram-chassis>${draw('leftLeg')}${draw('rightLeg')}</g><g data-hologram-torso>${draw('hull')}${draw('cockpit')}${draw('leftWeapon')}${draw('rightWeapon')}</g>${label}</svg>`;
+ const rotatingGun=kind.endsWith('-asv')||kind.endsWith('-aip');
+ return `<svg viewBox="0 0 160 110" aria-hidden="true"><g data-hologram-chassis>${draw('leftLeg')}${draw('rightLeg')}${rotatingGun?draw('hull')+draw('cockpit'):''}</g><g data-hologram-torso>${rotatingGun?'':draw('hull')+draw('cockpit')}${rotatingGun?'':draw('leftWeapon')+draw('rightWeapon')}</g>${rotatingGun?`<g data-hologram-turret>${draw('leftWeapon')}${draw('rightWeapon')}</g>`:''}${label}</svg>`;
 }
 
 function yawProjection(angle:number){
@@ -150,8 +151,10 @@ function yawProjection(angle:number){
 }
 
 export function updateHologramPose(root:ParentNode,yaw:number,aim:number){
- root.querySelector('[data-hologram-chassis]')?.setAttribute('transform',yawProjection(yaw));
- root.querySelector('[data-hologram-torso]')?.setAttribute('transform',yawProjection(aim));
+ root.querySelector('[data-hologram-chassis]')?.setAttribute('transform',yawProjection(0));
+ const turn=yawProjection(aim-yaw);
+ root.querySelector('[data-hologram-torso]')?.setAttribute('transform',turn);
+ root.querySelector('[data-hologram-turret]')?.setAttribute('transform',turn);
 }
 
 type PoseUnit={id:string;yaw:number;aim:number};
@@ -164,7 +167,9 @@ export class HologramPoseSnapshots{
  private cockpit=false;
  select(target:PoseUnit|null){this.selected=target;this.target=target?{yaw:target.yaw,aim:target.aim}:null;}
  capture(target:PoseUnit|null,mounted:PoseUnit|null,cockpit:boolean){
-  const entered=cockpit&&!this.cockpit,targetChanged=entered||target!==this.selected,selfUnit=cockpit?mounted:null,selfChanged=entered||selfUnit!==this.mounted;
+  const entered=cockpit&&!this.cockpit,selfUnit=cockpit?mounted:null;
+  const targetChanged=entered||target!==this.selected||!!target&&(!this.target||target.yaw!==this.target.yaw||target.aim!==this.target.aim);
+  const selfChanged=entered||selfUnit!==this.mounted||!!selfUnit&&(!this.self||selfUnit.yaw!==this.self.yaw||selfUnit.aim!==this.self.aim);
   if(targetChanged)this.select(target);
   if(selfChanged){this.mounted=selfUnit;this.self=selfUnit?{yaw:selfUnit.yaw,aim:selfUnit.aim}:null;}
   this.cockpit=cockpit;

@@ -63,7 +63,7 @@ import {LAB_INITIAL,LAB_CATEGORIES,LAB_FACTIONS,labAnnouncement,labMarkup,labMov
 import './lab.css';
 import {advanceSimulation,pausesSimulation,resolveMissionPanel} from './game/session.ts';
 import {toggleCamera} from './game/presentation/camera-mode.ts';
-import {readInput} from './game/input.ts';
+import {readInput,resetIffFromKey} from './game/input.ts';
 import {hologramSvg,infantryHologramSvg,HologramPoseSnapshots,updateHologramPose} from './game/presentation/hologram.ts';
 import {GameAudio,waypointAnnouncement} from './game/presentation/audio.ts';
 import {INFANTRY_LASER_SITE,INFANTRY_WEAPONS} from './game/content/weapons.ts';
@@ -312,6 +312,7 @@ if(panel==='exit'){if(['KeyY','KeyN','Escape','Backspace'].includes(e.code)){e.p
 if(panel){if(panel==='lab'){if(e.code==='Escape'||e.code==='Backspace'){e.preventDefault();setPanel('briefing');return;}if(e.code==='ArrowLeft'||e.code==='PageUp'){e.preventDefault();action('lab-prev');return;}if(e.code==='ArrowRight'||e.code==='PageDown'){e.preventDefault();action('lab-next');return;}return;}if(panel==='map'&&e.code===settings.bindings.pause){setPanel('pause');return;}if(panel==='comm'){if(e.code===settings.bindings.pause){setPanel('pause');return;}const input=radio.key(e.code,sim.mission.companions??[],e.repeat);if(input?.kind==='select'){announceRadioRecipient(input.recipient);renderPanel();}if(input?.kind==='send')sendRadio(input.command);if(input?.kind==='signal')action('signal');if(e.code==='Escape'||e.code===settings.bindings.map)closeCommunications();return;}if(panel==='abort'&&(e.code==='KeyY'||e.code==='KeyN')){if(!e.repeat)action(e.code==='KeyY'?'confirmAbort':'close');}else if((e.code==='Escape'||e.code===settings.bindings.pause||e.code===settings.bindings.map)&&!['briefing','result','settings'].includes(panel))setPanel(null);return;}
 if(e.repeat)return;keys.add(e.code);const b=settings.bindings;
 if(sim.guidedMissile){if(e.code===b.pause)setPanel('pause');if(e.code==='Escape')requestAbort();return;}
+if(resetIffFromKey(e.code,sim)){e.preventDefault();notice(`IFF → ${sim.iff}`);return;}
 if(sim.passenger||sim.insideFacility){if(e.code===b.eject)sim.eject();else if(e.code===b.pause)setPanel('pause');else if(e.code==='Escape')requestAbort();return;}
 if(e.code===b.camera||e.code===b.cameraDiagonal){world.mode=toggleCamera(world.mode,e.code===b.camera?'rear':'diagonal');notice(t([sim.mounted?'機内ビュー':'歩兵の一人称ビュー','外部斜めビュー','外部後方ビュー'][world.mode],['First person','External diagonal view','Rear view'][world.mode]));}
 if(e.code===b.map)setPanel('map');if(e.code===b.pause)setPanel('pause');if(e.code==='Escape')requestAbort();if(e.code===b.board&&!sim.board()){if(sim.entryBlockReason==='generator')notice(t('シールドジェネレーターが稼働中のため入れません。','Shield generator active. Entry blocked.'));else if(sim.entryBlockReason==='forbidden')notice(t('この設備には入れません。','This equipment cannot be entered.'));}if(e.code===b.eject)sim.eject();if(e.code===b.target)sim.selectTarget();if(e.code===b.targetCursor){const selected=sim.selectInCrosshair();if(!selected)notice(t('目標選択を解除しました。','Target cleared.'));}if(e.code===b.track){sim.tracking=!sim.tracking;if(!sim.selected)sim.selectTarget();notice(`AUTO TRACK ${sim.tracking?'ON':'OFF'}`);}if(e.code===b.prone)sim.toggleProne();if(e.code===b.kneel)sim.toggleKneeling();

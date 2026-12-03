@@ -42,6 +42,28 @@ test('Ready speaks one complete Japanese word in the same female voice and respe
  }
 });
 
+test('system announcements speak once without a second frame synthesizer',()=>{
+ const spoken:SpeechSynthesisUtterance[]=[];let frames=0;
+ const synth={getVoices:()=>[{name:'Kyoko',lang:'ja-JP'}],cancel(){},speak(u:SpeechSynthesisUtterance){spoken.push(u);}};
+ const keys=['window','speechSynthesis','SpeechSynthesisUtterance','document'] as const;
+ const previous=new Map(keys.map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+ class Utterance{constructor(public text:string){}lang='';pitch=1;rate=1;volume=1;voice:unknown=null;}
+ try{
+  Object.defineProperty(globalThis,'window',{configurable:true,value:{speechSynthesis:synth}});
+  Object.defineProperty(globalThis,'speechSynthesis',{configurable:true,value:synth});
+  Object.defineProperty(globalThis,'SpeechSynthesisUtterance',{configurable:true,value:Utterance});
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement(){frames++;return {contentWindow:{speechSynthesis:synth}};},body:{append(){}}}});
+  const audio=new GameAudio(defaults());
+  audio.say('出力全開','Full power','solemn',true);
+  audio.announceResult(false);
+  audio.sayReady();
+  assert.deepEqual(spoken.map(utterance=>utterance.text),['出力全開','任務失敗','レディー。']);
+  assert.equal(frames,0);
+ }finally{
+  for(const key of keys){const descriptor=previous.get(key);if(descriptor)Object.defineProperty(globalThis,key,descriptor);else Reflect.deleteProperty(globalThis,key);}
+ }
+});
+
 test('ally boarding announcement speaks once in the selected language and respects voice mute',async()=>{
  await radioAudioFixture(async({audio,settings,spoken})=>{
   audio.sayAllyBoarded();assert.deepEqual(spoken.map(utterance=>utterance.text),['搭乗しました']);

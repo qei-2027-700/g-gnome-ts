@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readInput} from './input.ts';
+import {readInput,resetIffFromKey} from './input.ts';
 import {Simulation,makeUnit} from './simulation/simulation.ts';
 import {KEYBOARD_AIM_RAMP,MANUAL_AIM,manualAimFor} from './simulation/movement.ts';
 import {defaults,validateSettings} from './settings.ts';
@@ -33,6 +33,15 @@ test('up/down arrows only pitch, left/right turn, PageUp/Down remain aliases and
 test('old key settings migrate Q and pitch actions while preserving valid custom keys',()=>{
  const old=defaults();delete old.bindings.targetCursor;delete old.bindings.lookUp;delete old.bindings.lookDown;old.bindings.forward='KeyH';
  const settings=validateSettings(old);assert.equal(settings.bindings.forward,'KeyH');assert.equal(settings.bindings.targetCursor,'KeyQ');assert.equal(settings.bindings.lookUp,'PageUp');assert.equal(settings.bindings.lookDown,'PageDown');assert.equal(settings.bindings.kneel,'KeyK');
+});
+test('Y restores the mission IFF for the pilot and passenger without changing the carrier',()=>{
+ const s=new Simulation();s.human={...MISSION.vehicle};assert.ok(s.board());const carrier=s.mounted!;
+ s.changeIff('7777');assert.equal(resetIffFromKey('KeyN',s),false);assert.equal(s.iff,'7777');
+ assert.equal(resetIffFromKey('KeyY',s),true);assert.equal(s.iff,s.mission.initialIff);assert.equal(carrier.iff,s.mission.initialIff);
+ s.changeIff('7777');s.mounted=null;s.passenger=carrier;const carrierIff=carrier.iff;
+ assert.equal(resetIffFromKey('KeyY',s),true);assert.equal(s.iff,s.mission.initialIff);assert.equal(carrier.iff,carrierIff);
+ const old=defaults();old.bindings.fire1='KeyY';old.bindings.forward='KeyH';
+ const migrated=validateSettings(old);assert.equal(migrated.bindings.forward,'KeyH');assert.notEqual(migrated.bindings.fire1,'KeyY');
 });
 test('player vehicle GASHR setting defaults to immunity and accepts only booleans',()=>{
  assert.equal(defaults().playerGashrVulnerable,false);

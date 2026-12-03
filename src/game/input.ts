@@ -1,5 +1,10 @@
 import type {Settings} from './settings.ts';
 import type {Input} from './simulation/simulation.ts';
+import type {Simulation} from './simulation/simulation.ts';
+export function resetIffFromKey(code:string,sim:Pick<Simulation,'resetIff'>){
+ if(code!=='KeyY')return false;
+ sim.resetIff();return true;
+}
 export function readInput(settings:Settings,keys:ReadonlySet<string>,mouseFire=false,externalVehicle=false):Input {
   const b=settings.bindings;
   const has=(code:string)=>keys.has(code)&&!['ArrowUp','ArrowDown'].includes(code)&&(!externalVehicle||!code.startsWith('Arrow'));

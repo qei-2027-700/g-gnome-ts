@@ -20,8 +20,9 @@ import {MAP_1_4_CLIFFS,MAP_1_4_OPENING_CLIFF} from '../content/missions/mission-
 import {MISSION_4_6} from '../content/missions/mission-4-6.ts';
 import {VEHICLE_SHAPES} from '../content/vehicle-shapes.ts';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
+import type {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {boulderColor} from './landscape.ts';
-import {hologramSvg,infantryHologramSvg} from './hologram.ts';
+import {hologramSvg,infantryHologramSvg,updateHologramPose} from './hologram.ts';
 test('4-6 volcanic ridge mesh meets its collision rectangle and uses basalt colour',()=>{
  const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512});
  try{
@@ -1361,21 +1362,53 @@ test('vehicle holograms snapshot turning at target selection and cockpit entry',
  own.yaw=.4;own.aim=.8;target.yaw=-.5;target.aim=.1;
  assert.deepEqual(snapshots.capture(target,own,true),{targetChanged:true,selfChanged:true});
  updateHologramPose(selfHolo.root,snapshots.self!.yaw,snapshots.self!.aim);updateHologramPose(targetHolo.root,snapshots.target!.yaw,snapshots.target!.aim);
- const initialSelf=selfHolo.get('chassis'),initialTarget=targetHolo.get('chassis');
+ const initialSelf=selfHolo.get('chassis'),initialTarget=targetHolo.get('chassis'),initialTurret=targetHolo.get('torso');
  assert.notEqual(selfHolo.get('torso'),initialSelf);assert.notEqual(targetHolo.get('torso'),initialTarget);
  own.yaw=1.1;own.aim=1.4;target.yaw=.7;target.aim=1.2;
+ assert.deepEqual(snapshots.capture(target,own,true),{targetChanged:true,selfChanged:true});
+ assert.deepEqual(snapshots.self,{yaw:1.1,aim:1.4});assert.deepEqual(snapshots.target,{yaw:.7,aim:1.2});
  assert.deepEqual(snapshots.capture(target,own,true),{targetChanged:false,selfChanged:false});
- assert.deepEqual(snapshots.self,{yaw:.4,aim:.8});assert.deepEqual(snapshots.target,{yaw:-.5,aim:.1});
- snapshots.select(target);assert.deepEqual(snapshots.target,{yaw:.7,aim:1.2});assert.deepEqual(snapshots.self,{yaw:.4,aim:.8});
  other.yaw=.9;other.aim=1.3;
  assert.deepEqual(snapshots.capture(other,own,true),{targetChanged:true,selfChanged:false});
  updateHologramPose(targetHolo.root,snapshots.target!.yaw,snapshots.target!.aim);
- assert.notEqual(targetHolo.get('chassis'),initialTarget);assert.equal(selfHolo.get('chassis'),initialSelf);
+ assert.equal(targetHolo.get('chassis'),initialTarget);assert.equal(selfHolo.get('chassis'),initialSelf);assert.notEqual(targetHolo.get('torso'),initialTurret);
  snapshots.capture(other,own,false);assert.equal(snapshots.self,null);
  own.yaw=-.8;own.aim=-.4;other.yaw=-1;other.aim=-.6;
  assert.deepEqual(snapshots.capture(other,own,true),{targetChanged:true,selfChanged:true});
  updateHologramPose(selfHolo.root,snapshots.self!.yaw,snapshots.self!.aim);updateHologramPose(targetHolo.root,snapshots.target!.yaw,snapshots.target!.aim);
- assert.notEqual(selfHolo.get('chassis'),initialSelf);assert.deepEqual(snapshots.target,{yaw:-1,aim:-.6});
+ assert.equal(selfHolo.get('chassis'),initialSelf);assert.deepEqual(snapshots.target,{yaw:-1,aim:-.6});
+});
+
+test('AIP and ASV keep their hull forward while only the gun assembly turns',()=>{
+ const groups=new Map<string,string>();
+ const holo={querySelector(selector:string){return {setAttribute(_name:string,value:string){groups.set(selector,value);}};}} as unknown as ParentNode;
+ updateHologramPose(holo,.4,1.2);
+ const chassis=groups.get('[data-hologram-chassis]'),turret=groups.get('[data-hologram-turret]');
+ updateHologramPose(holo,1.4,2.2);
+ assert.equal(groups.get('[data-hologram-chassis]'),chassis);
+ assert.equal(groups.get('[data-hologram-turret]'),turret);
+ updateHologramPose(holo,1.4,2.5);
+ assert.notEqual(groups.get('[data-hologram-turret]'),turret);
+ const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512});
+ try{
+  const sim=new Simulation(),kinds=['union-aip','merc-aip','scorp-asv','darken-asv'] as const;
+  sim.units=kinds.map((kind,index)=>makeUnit(kind,kind,index*20,0,false));
+  const world=new World({} as HTMLCanvasElement,sim,engine);
+  for(const unit of sim.units){
+   unit.yaw=.4;unit.aim=1.2;world.update(0);
+   const rig=world.rigs.get(unit.id)!;
+   const hull=rig.parts.hull.meshes.find(mesh=>mesh.name==='hull'||mesh.name==='union-center-hull'||mesh.name==='aip-diamond-platform'||mesh.name==='darken asv hull')!;
+   const gun=rig.parts.leftWeapon.meshes.find(mesh=>mesh.name==='weapon pod'||mesh.name==='aip-gun'||mesh.name==='union-weapon-housing')!;
+   assert.ok(hull&&gun,unit.kind);
+   assert.equal(hull.parent?.name,'vehicle-body',unit.kind);
+   assert.equal(gun.parent,rig.torso,unit.kind);
+   assert.ok(Math.abs(rig.torso.rotation.y-.8)<1e-8,unit.kind);
+   assert.equal((hull.parent as TransformNode).rotation.y,0,unit.kind);
+   const svg=hologramSvg(unit.kind);
+   assert.match(svg,/data-hologram-chassis>[\s\S]*data-part="hull"[\s\S]*data-part="cockpit"/);
+   assert.match(svg,/data-hologram-turret>[\s\S]*data-part="leftWeapon"/);
+  }
+ }finally{engine.dispose();}
 });
 
 test('Merc Meson tower has a fixed pedestal, rotating head and one cannon; reset restores the defense scene',async()=>{

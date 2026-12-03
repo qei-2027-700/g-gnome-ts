@@ -34,6 +34,8 @@ export type Point3 = Vec & {y:number};
 export type Missile = Point3 & {id:number;owner:string;weapon:MissileWeapon|'GASHR'|'EGGER'|'PRIF44'|LaserWeapon|MachineGun;playerOwned?:boolean;homingScale?:number;homingTargetId?:string;aiGuidance?:{point:Point3;offset:Point3;refreshAt:number};vx:number;vy:number;vz:number;damage:number;infantryDamage?:number;facilityDamage?:number;radius:number;life:number;fresh?:boolean};
 export type GameEvent = {type:'supply'|'air-support'|'ion-lock'|'bridge-raised'|'enemy-detected'|'minefield-found'|'occupied-contact'|'vehicle-contact'|'mission-radio'|'mine'|'ally-order'|'ally-order-complete'|'lured'|'guidance-end'|'pilot-eject'|'soldier-hit'|'soldier-death'|'stop'|'center'|'target-select'|'laser-ready'|'foot-ready'|'target'|'impact'|'board'|'shot'|'hit'|'facility-hit'|'destroy'|'waypoint'|'win'|'lose'|'boost'|'eject'|'warning';text?:string;minefieldId?:string;faction?:Faction;radioId?:string;otherUnitId?:string;unit?:Unit;from?:Vec&{y?:number};to?:Vec&{y?:number};weapon?:string;projectileId?:number;position?:Point3;part?:BodyPart;soldier?:Soldier;facility?:Facility;launch?:boolean;ejection?:'gas'|'destruction';command?:AllyCommand;recipients?:string[];targetId?:string};
 export const AGGRO_LOCK_SECONDS=3;
+// Unmeasured seconds a same-IFF hit is answered in place. The unit does not chase, and detection stays unchanged.
+export const CONFUSED_RETALIATION_SECONDS=2;
 // Provisional seconds after a vehicle AI picks a new target before it may fire. Not a measured original delay.
 export const AI_TARGET_SETTLE=2.5;
 // Hard AI may trade laser reach (or GAUS30 damage) for cadence after its first fully charged shot.
@@ -90,7 +92,7 @@ export class Simulation {
   selectedWaypoint:number|null=null;selected:string|null=null; tracking=false; events:GameEvent[]=[]; private playerDetectionAnnounced=new Set<string>();private occupiedContacts=new Map<string,number>();private warningLevel=0;private pendingDamageWarning:Unit|null=null;private stopHeld=false;private centerHeld=false;private yawKeyHeld=0;private pitchKeyHeld=0;private yawKeySign=0;private pitchKeySign=0;private fireHeld=[false,false,false,false];private fireRepeatAt=[0,0,0,0];private fireReleaseRequired=[false,false,false,false];private fireActor:string|undefined;
   mines:{id:string;x:number;z:number;radius:number;spent:boolean}[]=[];
   facilities:Facility[];readonly mission:MissionDefinition;readonly weapons:ReturnType<typeof resolveWeapons>;reachedWaypoints=new Set<number>();
-  usedSupplies=new Set<number>();airSupportUsed=0;private shieldDoublerUntil=new Map<string,number>();private aiFocus=new Map<string,{id:string;readyAt:number}>();
+  usedSupplies=new Set<number>();airSupportUsed=0;private shieldDoublerUntil=new Map<string,number>();private aiFocus=new Map<string,{id:string;readyAt:number}>();private confusedReturnFire=new WeakSet<CombatTarget>();
   private assaultHitCounts=new Map<string,number>();
   private pendingRespawns=new Map<string,number>();
   private spawnVehicle(spawn:Spawn){const spec=resolveVehicle(spawn.kind,this.mission.vehicleOverrides?.[spawn.kind],spawn.overrides);return Object.assign(makeUnit(spawn.id,spawn.kind,spawn.x,spawn.z,spawn.pilot,spec),{yaw:spawn.yaw??0,aim:spawn.yaw??0,personId:spawn.personId,iff:spawn.iff??this.mission.factionCodes[spec.faction]??spec.faction});}
@@ -456,11 +458,8 @@ export class Simulation {
       const clearance=buildingClearance(unit)+.5,boxes=this.navigationObstacles(unit).map(b=>({...b,width:b.width+clearance*2,depth:b.depth+clearance*2}));
       const candidates=[{...goal,deviation:0}];for(const radius of [6,12,18,24])for(let i=0;i<12;i++)candidates.push({x:goal.x+Math.sin(i*Math.PI/6)*radius,z:goal.z+Math.cos(i*Math.PI/6)*radius,deviation:radius});
       candidates.sort((a,b)=>a.deviation-b.deviation||distance(a,anchor)-distance(b,anchor)||distance(a,unit)-distance(b,unit));
-      let route:Vec[]=[];
-      for(const candidate of candidates){
-        if(Math.abs(candidate.x)>area.halfWidth||candidate.z<area.minZ||candidate.z>area.maxZ||circles.some(c=>distance(candidate,c)<c.r)||boxes.some(b=>Math.abs(candidate.x-b.x)<b.width/2&&Math.abs(candidate.z-b.z)<b.depth/2))continue;
-        const path=allyRoute(unit,candidate,area,circles,boxes);if(path){route=path;break;}
-      }
+      const reachable=candidates.filter(candidate=>Math.abs(candidate.x)<=area.halfWidth&&candidate.z>=area.minZ&&candidate.z<=area.maxZ&&!circles.some(c=>distance(candidate,c)<c.r)&&!boxes.some(b=>Math.abs(candidate.x-b.x)<b.width/2&&Math.abs(candidate.z-b.z)<b.depth/2));
+      const route=reachable.length?allyRoute(unit,reachable,area,circles,boxes)??[]:[];
       plan={targetId,goal:{...goal},until:this.time+.8,route};this.allyFollowRoutes.set(unit.id,plan);
     }
     while(plan.route.length>1&&distance(unit,plan.route[0])<.7)plan.route.shift();
@@ -517,11 +516,8 @@ export class Simulation {
         const yaw=bearing+offset;candidates.push({x:target.x+Math.sin(yaw)*radius,z:target.z+Math.cos(yaw)*radius});
       }
       if(!clear)candidates.sort((a,b)=>distance(unit,a)-distance(unit,b));
-      let route:Vec[]=[];
-      for(const goal of candidates){
-        if(distance(unit,goal)<6||!this.clearAIShot(unit,{...goal,y:unit.spec.height*.6},{x:target.x,y:targetHeight(target),z:target.z},target))continue;
-        const path=allyRoute(unit,goal,this.mission.terrain,circles,boxes);if(path){route=path;break;}
-      }
+      const reachable=candidates.filter(goal=>distance(unit,goal)>=6&&this.clearAIShot(unit,{...goal,y:unit.spec.height*.6},{x:target.x,y:targetHeight(target),z:target.z},target));
+      const route=reachable.length?allyRoute(unit,reachable,this.mission.terrain,circles,boxes)??[]:[];
       plan={targetId:target.id,target:{x:target.x,z:target.z},until:this.time+.9,route};this.allyManeuvers.set(unit.id,plan);
     }
     while(plan.route.length&&distance(unit,plan.route[0])<2)plan.route.shift();
@@ -533,6 +529,25 @@ export class Simulation {
   private tickAllies(dt:number){
     const allies=[...(this.mission.companions??[]).map(member=>this.units.find(u=>u.pilot&&u.personId===member.personId)),...(this.mission.garrison??[]).map(id=>this.units.find(u=>u.id===id))];
     for(const [index,unit] of [...new Set(allies.filter((u):u is Unit=>!!u))].entries()){if(!unit.alive||!unit.pilot||unit===this.mounted)continue;
+      const confusedAggressor=this.activeAggressor(unit);
+      if(this.confusedReturnFire.has(unit)){
+        this.coastVehicle(unit,dt);
+        const focus=confusedAggressor&&'id' in confusedAggressor?confusedAggressor as SelectionTarget:null;
+        const point=focus??this.human;
+        if(unit.spec.category!=='tower')unit.yaw+=aiTurnStep(unit.kind,angle(Math.atan2(point.x-unit.x,point.z-unit.z)-unit.yaw),dt);
+        const range=this.aiWeaponRange(unit);
+        if(focus){
+          this.aimAI(unit,focus,dt);
+          const bearing=Math.atan2(focus.x-unit.x,focus.z-unit.z),settled=this.trackAiFocus(unit,focus.id,true);
+          if(distance(unit,focus)<=range&&Math.abs(angle(unit.aim-bearing))<.12&&settled&&this.attackVisible(unit,focus)){if(unit.cooldown<=0)this.fireAI(unit,focus);const rapidSlot=this.rapidAISlot(unit,focus);if(rapidSlot>=0)this.fireAI(unit,focus,rapidSlot);}
+        }else if(confusedAggressor){
+          const bearing=Math.atan2(this.human.x-unit.x,this.human.z-unit.z),limit=unit.spec.torsoLimit,desired=unit.yaw+Math.max(-limit,Math.min(limit,angle(bearing-unit.yaw)));
+          unit.aim+=aiAimTurnStep(unit.kind,angle(desired-unit.aim),dt);unit.aim=unit.yaw+Math.max(-limit,Math.min(limit,angle(unit.aim-unit.yaw)));
+          const settled=this.trackAiFocus(unit,'player',true);
+          if(distance(unit,this.human)<=range&&Math.abs(angle(unit.aim-bearing))<.12&&settled&&this.attackVisible(unit,this.human)){if(unit.cooldown<=0)this.fireAI(unit,null);const rapidSlot=this.rapidAISlot(unit,null);if(rapidSlot>=0)this.fireAI(unit,null,rapidSlot);}
+        }
+        continue;
+      }
       const order=unit.order,route=this.suspendedUnitRoutes.has(unit.id)?undefined:this.mission.unitRoutes?.find(route=>(route.unitId===unit.id||!!route.personId&&route.personId===unit.personId)&&!this.suspendedUnitRoutes.has(route.unitId)&&this.time>=route.startAt);
       const range=this.aiWeaponRange(unit);
       const seen=this.combatTargets.filter(target=>target!==unit&&target!==this.mounted&&target.alive&&(!isVehicle(target)||target.pilot)&&target.iff!==unit.iff&&distance(unit,target)<unit.spec.ai.detection&&this.lineOfSight(unit,target)).sort((a,b)=>distance(a,unit)-distance(b,unit))[0];
@@ -811,14 +826,20 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     return this.time+1e-8>=this.aiFocus.get(unit.id)!.readyAt;
   }
   private activeAggressor(actor:CombatTarget){
-    if(actor.aggressorId==='player'){if(this.humanHealth>0&&this.iff!==actor.iff)return this.mounted??this.passenger??this.human;}
-    else if(actor.aggressorId){const target=this.combatTargets.find(t=>t.id===actor.aggressorId&&t.alive&&t.iff!==actor.iff&&(!isVehicle(t)||t.pilot));if(target)return target;}
-    actor.aggressorId=null;actor.aggressorUntil=0;return null;
+    const confused=this.confusedReturnFire.has(actor)&&this.time<actor.aggressorUntil;
+    if(actor.aggressorId==='player'){if(this.humanHealth>0&&(confused||this.iff!==actor.iff))return this.mounted??this.passenger??this.human;}
+    else if(actor.aggressorId){const target=this.combatTargets.find(t=>t.id===actor.aggressorId&&t.alive&&(confused||t.iff!==actor.iff)&&(!isVehicle(t)||t.pilot));if(target)return target;}
+    this.confusedReturnFire.delete(actor);actor.aggressorId=null;actor.aggressorUntil=0;return null;
   }
   private rememberAggressor(actor:CombatTarget,attacker:CombatTarget|null){
     if(attacker&&(!attacker.alive||isVehicle(attacker)&&!attacker.pilot||!isVehicle(attacker)&&isEmbarked(attacker)))return;
-    const player=!attacker||attacker===this.mounted;if(attacker===actor||actor.iff===(player?this.iff:attacker!.iff))return;
-    const current=this.activeAggressor(actor);if(current&&this.time<actor.aggressorUntil)return;
+    const player=!attacker||attacker===this.mounted;if(attacker===actor)return;
+    const same=actor.iff===(player?this.iff:attacker!.iff);
+    const current=this.activeAggressor(actor);
+    // A live lock holds. A different-IFF hit replaces only the short same-IFF answer.
+    if(current&&this.time<actor.aggressorUntil&&(same||!this.confusedReturnFire.has(actor)))return;
+    this.confusedReturnFire.delete(actor);
+    if(same){actor.aggressorId=player?'player':attacker!.id;actor.aggressorUntil=this.time+CONFUSED_RETALIATION_SECONDS;this.confusedReturnFire.add(actor);if(isVehicle(actor))this.aiFocus.delete(actor.id);return;}
     actor.aggressorId=player?'player':attacker!.id;actor.aggressorUntil=this.time+AGGRO_LOCK_SECONDS;
   }
   private damageSoldier(soldier:Soldier,amount:number,position:Point3,attacker:CombatTarget|null=null){
@@ -937,8 +958,9 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
       const opponents:{position:Vec;unit:CombatTarget|null}[]=this.combatTargets.filter(t=>t!==soldier&&t.alive&&t.iff!==soldier.iff&&(!isVehicle(t)||t.pilot)&&t!==this.mounted&&t!==this.passenger).map(t=>({position:t,unit:t}));
       if(this.soldierHostile(soldier)&&this.humanHealth>0)opponents.push({position:this.player,unit:this.mounted??this.passenger});
       const aggressor=this.activeAggressor(soldier);
+      if(aggressor&&this.confusedReturnFire.has(soldier)&&!opponents.some(item=>item.position===aggressor||item.unit===aggressor))opponents.push({position:aggressor,unit:'id' in aggressor?aggressor as CombatTarget:this.mounted??this.passenger});
       const visible=opponents.filter(o=>distance(soldier,o.position)<120&&this.lineOfSight(soldier,o.position)).sort((a,b)=>distance(soldier,a.position)-distance(soldier,b.position));
-      const opponent=aggressor?opponents.find(o=>o.position===aggressor):visible[0];
+      const opponent=aggressor?opponents.find(o=>o.position===aggressor||o.unit===aggressor):visible[0];
       if(!opponent){
         soldier.alert=false;soldier.combatIdleTime=(soldier.combatIdleTime??0)+dt;
         if(soldier.combatIdleTime>=INFANTRY_AUTO_BOARD_DELAY-1e-9){
@@ -952,7 +974,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
       const bearing=away+Math.PI;
       soldier.yaw+=Math.max(-INFANTRY_MOVEMENT.turn*dt,Math.min(INFANTRY_MOVEMENT.turn*dt,angle(bearing-soldier.yaw)));
       const observingVehicle=!!opponent.unit&&isVehicle(opponent.unit)&&(soldier.gashrAmmo??0)>0&&dist<=INFANTRY_WEAPONS.GASHR.range;
-      const footSpeed=soldier.prone?0:(dist<45||dist>100||observingVehicle&&(soldier.cooldown>0||this.time<(soldier.gashrObserveUntil??0)))?3.5:0;
+      const footSpeed=this.confusedReturnFire.has(soldier)||soldier.prone?0:(dist<45||dist>100||observingVehicle&&(soldier.cooldown>0||this.time<(soldier.gashrObserveUntil??0)))?3.5:0;
       this.moveInfantry(soldier,dist<45?away:observingVehicle?bearing+Math.PI/2:bearing,footSpeed,dt);
       for(const unit of this.units)if(unit.pilot)this.crushSoldier(soldier,from,unit,unit);if(!soldier.alive)continue;
       const aim=Math.atan2(opponent.position.x-soldier.x,opponent.position.z-soldier.z);
@@ -1529,10 +1551,10 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
       if(this.tracking){const t=this.target;if(t){const delta=angle(Math.atan2(t.x-u.x,t.z-u.z)-u.aim);const rate=u.spec.category==='tower'?MANUAL_AIM.towerTracking:1.3;this.aimBy(Math.max(-dt*rate,Math.min(dt*rate,delta)));this.pitch=this.clampPlayerPitch(this.pitch+Math.max(-dt,Math.min(dt,this.targetElevation(t)-this.pitch)));}}
       u.aimPitch=this.pitch;
     }}else if(!this.passenger&&!this.insideFacility){this.humanYaw+=turn;if(this.flight){this.speed=Math.hypot(this.flight.vx,this.flight.vz);this.flight=this.advanceFlight(this.human,this.flight,dt);}else{if(this.kneeling&&(input.forward||input.back||input.boost))this.kneeling=false;if(input.stop){if(stopPressed&&this.throttle!==0)this.emit({type:'stop'});this.throttle=0;}
-      else if(input.back||this.prone)this.throttle=0;
+      else if(input.back)this.throttle=0;
       else if(input.boost){if(this.throttle!==1)this.emit({type:'boost'});this.throttle=1;}
       const direction=input.stop?0:this.throttle===1?1:Number(input.forward)-Number(input.back);
-      const desired=direction*(this.prone?INFANTRY_MOVEMENT.prone:this.throttle===1?INFANTRY_MOVEMENT.full:INFANTRY_MOVEMENT.walk);
+      const desired=direction*(this.throttle===1?INFANTRY_MOVEMENT.full:this.prone?INFANTRY_MOVEMENT.prone:INFANTRY_MOVEMENT.walk);
       this.moveInfantry(this.human,this.humanYaw,desired,dt);this.board();}}
     u=this.mounted;
     if(u)for(const soldier of this.soldiers)this.crushSoldier(soldier,{x:soldier.x,y:soldier.flight?.altitude??0,z:soldier.z},previousUnits.get(u.id)??u);
@@ -1589,7 +1611,8 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
       unit.phase+=dt;const bearing=Math.atan2(position.x-unit.x,position.z-unit.z);
       const rally=assault?.rally;if(rally&&distance(unit,rally)<=ASSAULT_RALLY_ARRIVE)this.rallyArrived.add(unit.id);
       const rallying=!!rally&&target===assaultTarget&&!this.rallyArrived.has(unit.id);
-      if(rallying)this.followAlly(unit,rally,`rally:${unit.id}`,rally,dt);
+      if(this.confusedReturnFire.has(unit)){this.coastVehicle(unit,dt);if(spec.category!=='tower')unit.yaw+=aiTurnStep(unit.kind,angle(bearing-unit.yaw),dt);}
+      else if(rallying)this.followAlly(unit,rally,`rally:${unit.id}`,rally,dt);
       else{
       const fixedFirePosition=!ramPlayer&&spec.torsoLimit===0&&(target||playerNearby||retaliatingToPlayer)&&dist>Math.max(25,spec.ai.stopDistance*.75)&&dist<Math.min(spec.ai.detection,120)&&this.clearAIShot(unit,{x:unit.x,y:unit.spec.height*.6,z:unit.z},{x:position.x,y:target?targetHeight(target):this.eyeHeight,z:position.z},target);
       if(fixedFirePosition){this.coastVehicle(unit,dt);unit.yaw+=aiTurnStep(unit.kind,angle(bearing-unit.yaw),dt);}

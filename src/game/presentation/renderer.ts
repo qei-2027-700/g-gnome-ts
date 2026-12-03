@@ -1,4 +1,4 @@
-import {MERC_INFANTRY_PALETTE} from '../content/infantry.ts';
+import {DARKEN_INFANTRY_PALETTE,MERC_INFANTRY_PALETTE,SCORP_INFANTRY_PALETTE,UNION_INFANTRY_PALETTE} from '../content/infantry.ts';
 import {weatheredArmor,mesonWeatheredArmor} from './vehicle-finish.ts';
 import {initialCameraMode,REAR_CAMERA_DISTANCE_SCALE} from './camera-mode.ts';
 import {isEmbarked} from '../simulation/infantry.ts';
@@ -96,8 +96,18 @@ export const VEHICLE_DESTRUCTION={engulf:.85,burn:12,smokeEnd:15,clear:18} as co
 // Provisional airflow heave. Shake only from this airspeed (m/s); the hull stays clear of the ground at the 1.8 m cruise height.
 export const AIP_HOVER_BOB_SPEED=40/3.6;
 export const aipHoverBob=(time:number,x:number)=>Math.sin(time*22)*.16+Math.sin(time*47+x*.03)*.1;
-type SoldierRig={root:TransformNode;upper:TransformNode;legs:TransformNode[];knees:TransformNode[];ankles:TransformNode[];arms:TransformNode[];lastX:number;lastZ:number;phase:number;run:number;direction:number};
-type Destruction={age:number;smokeTimer:number;root:TransformNode;flames:Mesh[]};
+export type SoldierRig={root:TransformNode;upper:TransformNode;legs:TransformNode[];knees:TransformNode[];ankles:TransformNode[];arms:TransformNode[];lastX:number;lastZ:number;phase:number;run:number;direction:number};
+export function poseSoldierWalk(rig:SoldierRig,phase:number,run:number,direction=1){
+ const strength=Math.max(0,Math.min(1,run)),bob=strength*(-.035+.012*Math.abs(Math.sin(phase*2)));
+ rig.upper.rotation.set(.12*strength*direction,0,Math.sin(phase)*.035*strength);
+ rig.legs.forEach((leg,i)=>{
+  const pose=infantryLegPose(phase+i*Math.PI,strength,SOLDIER_PROPORTIONS.hipHeight+bob,direction);
+  leg.rotation.x=pose.hip;rig.knees[i].rotation.x=pose.knee;rig.ankles[i].rotation.x=pose.ankle;
+  rig.arms[i].rotation.x=Math.sin(phase+i*Math.PI)*strength*(i===0?.55:.22);
+ });
+ return bob;
+}
+type Destruction={age:number;smokeTimer:number;root:TransformNode;flames:Mesh[];mineCursor?:number};
 export function buildVehicleModel(scene:Scene,u:Unit,material:(name:string,hex:string,glow?:boolean)=>StandardMaterial):Rig {const spec=u.spec,scorp=u.kind==='scorp-asv',tower=spec.category==='tower';const root=new TransformNode(u.id,scene);const torso=new TransformNode('upper',scene);torso.parent=root;torso.position.y=spec.height*.6;
     const shell=material(`${u.id}-paint`,spec.color);const dark=material(`${u.id}-joints`,tower?SCORP_TOWER_PALETTE.dark:scorp?SCORP_ASV_PALETTE.black:u.kind==='merc-tactical'?MERC_TACTICAL_PALETTE.black:u.kind==='merc-sentry'?'#090d13':'#343d39');const glow=material(`${u.id}-visor`,tower?SCORP_TOWER_PALETTE.panel:scorp?SCORP_ASV_PALETTE.green:u.kind==='darken-sentry'?'#3d6ad4':u.kind==='merc-tactical'?MERC_TACTICAL_PALETTE.black:u.kind==='merc-sentry'?'#0d1722':'#1b252b');
     const unionTactical=u.kind==='union-tactical',union=u.kind==='union-sentry',merc=u.kind==='merc-sentry',darkenSentry=u.kind==='darken-sentry',scorpSentry=u.kind==='scorp-sentry',scorpTactical=u.kind==='scorp-tactical',darkenTactical=u.kind==='darken-tactical',heavy=u.kind.endsWith('-tactical'),shape=VEHICLE_SHAPES[u.kind];
@@ -686,35 +696,69 @@ export function buildVehicleModel(scene:Scene,u:Unit,material:(name:string,hex:s
 export function buildSoldierModel(scene:Scene,id:string,hero=false,faction:Faction='merc',heroFaction:Faction='union',material:(name:string,hex:string,glow?:boolean)=>StandardMaterial=(name,hex)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=color(hex);return m;}):SoldierRig {
     const root=new TransformNode(id,scene),upper=new TransformNode('soldier-upper',scene),legs:TransformNode[]=[],knees:TransformNode[]=[],ankles:TransformNode[]=[],arms:TransformNode[]=[];upper.parent=root;
     faction=hero?heroFaction:faction;const union=faction==='union',scorp=faction==='scorp',merc=faction==='merc';root.metadata={faction:hero?heroFaction:faction,kind:scorp?'scorp-combatant':hero?'player':'enemy-soldier'};
-    const paint=material(union?'union-uniform':scorp?'scorp-uniform':merc?'merc-uniform':hero?'human-uniform':'enemy-uniform',union?'#f5f5f2':merc?MERC_INFANTRY_PALETTE.blue:scorp?'#416e34':hero?'#546878':'#787b47'),skin=material(union?'union-face':scorp?'scorp-skin':merc?'merc-face':hero?'human-face':'enemy-face',union?'#f5f5f2':merc?MERC_INFANTRY_PALETTE.face:scorp?'#62bb42':hero?'#bc9c78':'#8b9d65');
-    const dark=material(merc?'merc-black':'soldier-boots-and-weapon',merc?MERC_INFANTRY_PALETTE.black:'#18201e'),trim=material(union?'union-gear':merc?'merc-gray':'soldier-gear',union?'#e3e5e4':merc?MERC_INFANTRY_PALETTE.gray:'#39413a'),boots=union?paint:dark,armor=merc?material('merc-white-armor',MERC_INFANTRY_PALETTE.white):paint;
+    const unionPaint=UNION_INFANTRY_PALETTE,mercPaint=MERC_INFANTRY_PALETTE,scorpPaint=SCORP_INFANTRY_PALETTE,darkenPaint=DARKEN_INFANTRY_PALETTE;
+    const metal=(mat:StandardMaterial)=>{mat.specularColor=new Color3(.38,.38,.36);mat.specularPower=28;return mat;};
+    const paint=metal(material(union?'union-armor':scorp?'scorp-armor':merc?'merc-uniform':'darken-armor',union?unionPaint.armor:merc?mercPaint.blue:scorp?scorpPaint.armor:darkenPaint.armor));
+    const skin=material(union?'union-face':scorp?'scorp-face':merc?'merc-face':'darken-face',union?unionPaint.armor:merc?mercPaint.face:scorp?scorpPaint.face:darkenPaint.armor);
+    const dark=material(merc?'merc-black':union?'union-visor':scorp?'scorp-helmet':'darken-visor',merc?mercPaint.black:union?unionPaint.visor:scorp?scorpPaint.helmet:darkenPaint.visor);
+    const trim=material(union?'union-seam':merc?'merc-gray':scorp?'scorp-dark':'darken-dark',union?unionPaint.seam:merc?mercPaint.gray:scorp?scorpPaint.dark:darkenPaint.dark);
+    const accent=material(union?'union-band':merc?'merc-chevron':scorp?'scorp-orange':'darken-trim',union?unionPaint.band:merc?mercPaint.chevron:scorp?scorpPaint.orange:darkenPaint.dark);
+    const boots=union?paint:merc?metal(material('merc-boot',mercPaint.boot)):scorp?material('scorp-foot',scorpPaint.foot):paint;
+    const armor=merc?metal(material('merc-white-armor',mercPaint.white)):paint;
+    const glove=union?paint:dark;
+    const rifleBody=union?material('union-rifle',unionPaint.rifle):scorp?material('scorp-rifle',scorpPaint.rifle):dark;
+    const rifleDark=union?material('union-rifle-dark',unionPaint.rifleDark):scorp?trim:dark;
     const box=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,parent:TransformNode,mat=paint)=>{const mesh=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);mesh.parent=parent;mesh.position.set(x,y,z);mesh.material=mat;return mesh;};
-    const cylinder=(name:string,h:number,top:number,bottom:number,x:number,y:number,z:number,parent:TransformNode,mat=paint)=>{const mesh=MeshBuilder.CreateCylinder(name,{height:h,diameterTop:top,diameterBottom:bottom,tessellation:16},scene);mesh.parent=parent;mesh.position.set(x,y,z);mesh.material=mat;return mesh;};
+    const cylinder=(name:string,h:number,top:number,bottom:number,x:number,y:number,z:number,parent:TransformNode,mat=paint)=>{const mesh=MeshBuilder.CreateCylinder(name,{height:h,diameterTop:top,diameterBottom:bottom,tessellation:8},scene);mesh.parent=parent;mesh.position.set(x,y,z);mesh.material=mat;return mesh;};
+    const span=(name:string,from:Vector3,to:Vector3,diameter:number,parent:TransformNode,mat:StandardMaterial)=>{const delta=to.subtract(from),mesh=MeshBuilder.CreateCylinder(name,{height:1,diameter,tessellation:8},scene);mesh.parent=parent;mesh.position.copyFrom(from.add(to).scale(.5));mesh.scaling.y=Math.max(.001,delta.length());mesh.rotationQuaternion=Quaternion.FromUnitVectorsToRef(Vector3.Up(),delta.normalize(),new Quaternion());mesh.material=mat;return mesh;};
     const {height,headHeight,hipHeight}=SOLDIER_PROPORTIONS;
-    const head=MeshBuilder.CreateSphere('soldier-head',{diameter:1,segments:24},scene);head.parent=upper;head.scaling.set(.205,headHeight,.22);head.position.y=height-headHeight/2;head.material=skin;
-    const helmet=MeshBuilder.CreateSphere('soldier-helmet',{diameter:1,segments:24},scene);helmet.parent=upper;helmet.scaling.set(.22,.12,.235);helmet.position.y=height-.06;helmet.material=paint;
-    cylinder('soldier-neck',.06,.10,.11,0,height-headHeight-.03,0,upper,skin);
-    box('soldier-brow',.12,.022,.016,0,1.795,.112,upper,dark);box('soldier-nose',.028,.035,.032,0,1.75,.119,upper,skin);
-    const body=cylinder('soldier-body',.50,.5,.39,0,1.35,0,upper);body.scaling.z=.62;
-    box('soldier-pelvis',.38,.16,.27,0,1.02,0,root);box('soldier-belt',.4,.045,.29,0,1.105,0,root,trim);
-    box('soldier-back-seam',.018,.39,.015,0,1.36,-.158,upper,trim);
-    if(merc){box('merc-white-chest',.38,.28,.055,0,1.38,.17,upper,armor);box('merc-gray-waist',.33,.12,.05,0,1.20,.15,upper,trim);}
-    for(const side of [-1,1]){
-      const arm=new TransformNode('soldier-shoulder',scene);arm.parent=upper;arm.position.set(side*.31,1.52,.03);arms.push(arm);
-      cylinder('soldier-arm',.31,.14,.115,0,-.13,0,arm);
-      if(merc)box('merc-white-shoulder',.17,.1,.17,0,-.025,0,arm,armor);
-      const forearm=cylinder('soldier-forearm',.28,.12,.10,0,-.32,.15,arm);forearm.rotation.x=-.75;
-      box('soldier-hand',.1,.1,.13,0,-.435,.25,arm,merc?dark:skin);
-      const leg=new TransformNode('soldier-leg',scene);leg.parent=root;leg.position.set(side*.115,hipHeight,0);
-      cylinder('soldier-thigh',INFANTRY_GAIT.upper,.16,.14,0,-INFANTRY_GAIT.upper/2,0,leg);
+    // The head sphere is the top of the 1.9 m, eight-head silhouette. Helmet pieces stay inside it.
+    const head=MeshBuilder.CreateSphere('soldier-head',{diameter:1,segments:24},scene);head.parent=upper;head.scaling.set(.2,headHeight,.21);head.position.y=height-headHeight/2;head.material=skin;
+    const helmet=MeshBuilder.CreateSphere('soldier-helmet',{diameter:1,segments:16},scene);helmet.parent=upper;helmet.scaling.set(.228,.1,.23);helmet.position.y=height-.05;helmet.material=scorp?dark:merc?armor:paint;
+    cylinder('soldier-neck',.055,.09,.11,0,height-headHeight-.02,0,upper,scorp?paint:skin);
+    if(union){box('soldier-visor',.15,.022,.02,0,1.775,.112,upper,dark);box('soldier-visor-bar',.026,.05,.016,0,1.742,.116,upper,dark);box('union-helmet-band',.15,.026,.15,0,1.845,.01,upper,accent);}
+    else if(merc)box('merc-brow',.15,.028,.035,0,1.8,.09,upper,armor);
+    else if(scorp)box('scorp-collar',.16,.05,.12,0,1.64,0,upper,dark);
+    else box('soldier-visor',.14,.026,.018,0,1.772,.112,upper,dark);
+    const body=cylinder('soldier-body',.50,.52,.42,0,1.35,0,upper);body.scaling.z=.7;
+    box('soldier-pelvis',.4,.16,.28,0,1.02,0,root);box('soldier-belt',.42,.05,.3,0,1.105,0,root,trim);
+    box('soldier-back-plate',.32,.32,.05,0,1.38,-.16,upper,trim);
+    if(merc){box('merc-white-chest',.36,.3,.07,0,1.4,.18,upper,armor);box('merc-gray-waist',.32,.1,.05,0,1.2,.16,upper,trim);}
+    else if(union){box('union-chest',.34,.28,.05,0,1.4,.175,upper,paint);box('union-chest-stripe',.04,.26,.016,0,1.4,.205,upper,trim);}
+    else if(scorp){
+      const emblem=MeshBuilder.CreateCylinder('scorp-chest-emblem',{height:.04,diameter:.2,tessellation:16},scene);emblem.parent=upper;emblem.position.set(0,1.42,.2);emblem.rotation.x=Math.PI/2;emblem.material=material('scorp-emblem',scorpPaint.emblem);
+      const core=cylinder('scorp-chest-core',.03,.08,.08,0,1.42,.225,upper,accent);core.rotation.x=Math.PI/2;
+    }else box('darken-chest',.32,.26,.05,0,1.4,.175,upper,paint);
+    for(const side of [-1,1] as const){
+      const pad=box(merc?'merc-pauldron':'soldier-pauldron',.26,.11,.22,side*.36,1.5,.04,upper,merc?paint:armor);pad.rotation.z=side*-.2;pad.rotation.x=.1;
+      if(union)box('union-pauldron-rim',.24,.02,.2,side*.36,1.55,.05,upper,trim);
+      if(scorp)box('scorp-shoulder-patch',.1,.05,.1,side*.42,1.52,.1,upper,accent);
+      if(merc)box('merc-white-shoulder',.14,.04,.14,side*.34,1.55,.08,upper,armor);
+      const arm=new TransformNode('soldier-shoulder',scene);arm.parent=upper;arm.position.set(side*.3,1.46,.04);arms.push(arm);
+      const right=side===1,elbow=new Vector3(right?-.04:.06,-.26,.12),hand=new Vector3(right?-.14:.2,-.36,right?.22:.34);
+      span('soldier-arm',Vector3.Zero(),elbow,.15,arm,paint);span('soldier-forearm',elbow,hand,.12,arm,paint);
+      box('soldier-hand',.09,.09,.1,hand.x,hand.y,hand.z,arm,glove);
+      const leg=new TransformNode('soldier-leg',scene);leg.parent=root;leg.position.set(side*.125,hipHeight,0);legs.push(leg);
+      const thigh=scorp?material('scorp-pale',scorpPaint.pale):paint;
+      cylinder('soldier-thigh',INFANTRY_GAIT.upper,.18,.15,0,-INFANTRY_GAIT.upper/2,0,leg,thigh);
+      box('soldier-thigh-plate',.16,.22,.06,0,-INFANTRY_GAIT.upper*.42,.08,leg,merc?paint:thigh);
       const knee=new TransformNode('soldier-knee',scene);knee.parent=leg;knee.position.y=-INFANTRY_GAIT.upper;knees.push(knee);
-      const cap=MeshBuilder.CreateSphere('soldier-kneecap',{diameter:.165,segments:16},scene);cap.parent=knee;cap.position.z=.025;cap.material=armor;
-      cylinder('soldier-shin',INFANTRY_GAIT.lower,.14,.12,0,-INFANTRY_GAIT.lower/2,0,knee);
+      const cap=MeshBuilder.CreateSphere('soldier-kneecap',{diameter:.16,segments:12},scene);cap.parent=knee;cap.position.z=.05;cap.material=armor;
+      cylinder('soldier-shin',INFANTRY_GAIT.lower,.15,.13,0,-INFANTRY_GAIT.lower/2,0,knee,paint);
+      box('soldier-greave',.15,.28,.06,0,-INFANTRY_GAIT.lower*.55,.07,knee,merc?paint:armor);
+      if(merc){box('merc-shin-chevron',.1,.022,.02,-.025,-.3,.1,knee,accent).rotation.z=.6;box('merc-shin-chevron',.1,.022,.02,.025,-.3,.1,knee,accent).rotation.z=-.6;}
+      if(scorp)box('scorp-shin-band',.14,.09,.045,0,-.32,.08,knee,accent);
       const ankle=new TransformNode('soldier-ankle',scene);ankle.parent=knee;ankle.position.y=-INFANTRY_GAIT.lower;ankles.push(ankle);
-      box('soldier-boot',.17,.12,.28,0,-.06,.035,ankle,boots);legs.push(leg);
+      // The boot underside is the ground plane. Toes stay on or above it.
+      box('soldier-boot',scorp?.16:.17,.12,scorp?.22:.32,0,-.06,scorp?.02:.05,ankle,boots);
+      if(scorp)for(const toe of [-.05,0,.05])box('scorp-claw',.032,.045,.12,toe,-.09,.14,ankle,boots);
+      else box('soldier-boot-toe',.12,.08,.12,0,-.05,.18,ankle,boots);
     }
-    box('soldier-rifle',.10,.12,.58,-.02,-.38,.4,arms[1],dark);box('soldier-rifle-stock',.08,.14,.18,-.02,-.39,.09,arms[1],trim);
-    const barrel=cylinder('soldier-rifle-barrel',.27,.045,.045,-.02,-.37,.82,arms[1],dark);barrel.rotation.x=Math.PI/2;
+    const gun=new TransformNode('soldier-rifle-mount',scene);gun.parent=arms[1];gun.position.set(-.12,-.34,.24);gun.rotation.y=.95;
+    box('soldier-rifle',.08,.09,.62,0,0,.08,gun,rifleBody);
+    box('soldier-rifle-stock',.07,.12,.16,0,.01,-.26,gun,rifleDark);
+    const barrel=cylinder('soldier-rifle-barrel',.24,.038,.038,0,0,.5,gun,rifleDark);barrel.rotation.x=Math.PI/2;
+    box('soldier-rifle-grip',.04,.09,.045,0,-.07,-.06,gun,rifleDark);
     const rig={root,upper,legs,knees,ankles,arms,lastX:NaN,lastZ:NaN,phase:0,run:0,direction:1};return rig;
   }
 export function buildLaserProjectile(scene:Scene,weapon:string|undefined,name:string,fxMaterial:(name:string,hex:string,glow?:boolean)=>StandardMaterial,gausMaterial:(weapon?:string)=>StandardMaterial){
@@ -786,7 +830,7 @@ export class World {
       fire.age+=dt;
       const fade=Math.max(0,1-Math.max(0,fire.age-VEHICLE_DESTRUCTION.burn)/(VEHICLE_DESTRUCTION.smokeEnd-VEHICLE_DESTRUCTION.burn));
       fire.flames.forEach((flame,i)=>{const pulse=.85+.15*Math.sin(fire.age*17+i*2.4),height=control.height*(.45+.1*(i%3));flame.position.set(Math.sin(i*2.4)*control.width*.18,height*pulse*.5,Math.cos(i*2.4)*control.depth*.18);flame.scaling.set(1.8*pulse,height*pulse,1.8*pulse);flame.visibility=fade;});
-      if(dt>0&&fire.age<VEHICLE_DESTRUCTION.smokeEnd){fire.smokeTimer+=dt;if(fire.smokeTimer>=.22){fire.smokeTimer%=.22;const smoke=MeshBuilder.CreateSphere('mine-control-smoke',{diameter:3,segments:5},this.scene);smoke.position.set(control.x,control.height*.65,control.z);smoke.material=this.fxMaterial('smoke','#6d6a60');this.addEffect(smoke,2.8,'smoke',new Vector3(.5,2.8,.2));}}
+      if(dt>0&&fire.age<VEHICLE_DESTRUCTION.smokeEnd){fire.smokeTimer+=dt;if(fire.smokeTimer>=.22){fire.smokeTimer%=.22;const smoke=MeshBuilder.CreateSphere('mine-control-smoke',{diameter:3,segments:5},this.scene);smoke.position.set(control.x,control.height*.65,control.z);smoke.material=this.fxMaterial('smoke','#6d6a60');this.addEffect(smoke,2.8,'smoke',new Vector3(.5,2.8,.2));const mines=(this.sim.mission.minefields??[]).filter(field=>field.controlFacilityId===control.id).flatMap(field=>field.mines);if(mines.length){const index=fire.mineCursor??0,mine=mines[index%mines.length]!;fire.mineCursor=index+1;const site=MeshBuilder.CreateSphere('mine-site-smoke',{diameter:3,segments:5},this.scene);site.position.set(mine.x,.8,mine.z);site.material=this.fxMaterial('smoke','#6d6a60');this.addEffect(site,2.8,'smoke',new Vector3(.4,2.2,.2));}}}
       if(fire.age>=VEHICLE_DESTRUCTION.clear){fire.root.dispose();this.mineControlFires.delete(control.id);this.burnedMineControls.add(control.id);}
     }
   }
@@ -923,13 +967,8 @@ export class World {
     const dx=Number.isFinite(rig.lastX)?x-rig.lastX:0,dz=Number.isFinite(rig.lastZ)?z-rig.lastZ:0,travel=Math.hypot(dx,dz);
     rig.lastX=x;rig.lastZ=z;
     if(!grounded)rig.run=0;else if(dt>0){rig.run=Math.min(1,travel/dt/4.4);rig.phase+=travel/INFANTRY_GAIT.stride*Math.PI*2;if(travel>.0001)rig.direction=dx*Math.sin(yaw)+dz*Math.cos(yaw)<0?-1:1;}
-    const run=rig.run,direction=rig.direction,bob=run*(-.035+.012*Math.abs(Math.sin(rig.phase*2)));
-    rig.root.position.set(x,altitude+bob,z);rig.upper.rotation.set(.12*run*direction,0,Math.sin(rig.phase)*.035*run);
-    rig.legs.forEach((leg,i)=>{
-      const pose=infantryLegPose(rig.phase+i*Math.PI,run,SOLDIER_PROPORTIONS.hipHeight+bob,direction);
-      leg.rotation.x=grounded?pose.hip:0;rig.knees[i].rotation.x=grounded?pose.knee:0;rig.ankles[i].rotation.x=grounded?pose.ankle:0;
-      rig.arms[i].rotation.x=grounded?Math.sin(rig.phase+i*Math.PI)*run*(i===0?.55:.22):0;
-    });
+    const bob=poseSoldierWalk(rig,rig.phase,rig.run,rig.direction);
+    rig.root.position.set(x,altitude+bob,z);
   }
   private stanceSoldier(rig:SoldierRig,yaw:number,prone:boolean,kneeling=false){
     rig.root.rotation.set(prone?Math.PI/2:0,yaw,0);
@@ -1124,7 +1163,7 @@ export class World {
     const groundY=Math.max(deckAltitude(this.sim.mission.terrain,unit.x,unit.z),river?-.7:this.ground?.getHeightAtCoordinates(unit.x,unit.z)??0);
     shadow.position.set(unit.x,groundY+.07,unit.z);shadow.rotation.y=unit.yaw;
   }
-  update(dt:number){this.updateMineControlSmoke(dt);const sim=this.sim;this.groundShieldTime+=dt;for(const shield of sim.mission.groundShields??[]){const enabled=sim.facilities.some(f=>f.id===shield.powerPlantId&&f.alive);this.groundShieldMeshes.get(shield.id)?.setEnabled(enabled);for(const flame of this.groundShieldFlames.get(shield.id)??[]){flame.mesh.setEnabled(enabled);if(!enabled||dt<=0)continue;for(let i=0;i<flame.base.length;i+=3){if(flame.base[i+1]<.5)continue;const along=shield.depth>=shield.width?flame.base[i+2]:flame.base[i],phase=along*.31-this.groundShieldTime*3.1+flame.phase,spike=Math.pow(Math.max(0,Math.sin(phase)),2)*.55+Math.pow(Math.max(0,Math.sin(phase*.47+1.4)),2)*.45;flame.positions[i+1]=.12+flame.height*(.32+.62*spike);}flame.mesh.updateVerticesData(VertexBuffer.PositionKind,flame.positions);}}for(const unit of sim.units)if(unit.alive&&!this.rigs.has(unit.id))this.makeMech(unit);for(const river of terrainRivers(sim.mission.terrain))for(const side of [-1,1]){const hinge=this.scene.getTransformNodeByName(river===sim.mission.terrain.river?`bridge-hinge-${side}`:`bridge-hinge-${river.bridgeId}-${side}`);if(hinge)hinge.rotation.z=sim.raisedBridges.has(river.bridgeId)?-side*Math.PI*.48:0;}for(const facility of sim.facilities){const root=this.scene.getTransformNodeByName(`facility-${facility.id}`);root?.setEnabled(facility.alive&&!(sim.insideFacility===facility&&this.mode===0&&this.completionTime===null));this.facilityRuins.get(facility.id)?.setEnabled(!facility.alive);}const detected=new Set(sim.detectedMines.map(m=>m.id));for(const [id,mesh] of this.mineRigs)mesh.isVisible=detected.has(id);this.updateDestructions(dt);for(const u of sim.units){const rig=this.rigs.get(u.id);if(!rig)continue;if(!u.alive&&!this.destructions.has(u.id)){this.retireVehicle(u);continue;}rig.recoil=Math.max(0,rig.recoil-dt*9);rig.torso.position.z=u.spec.category==='tower'||u.kind==='merc-assault'||u.kind==='scorp-assault'||u.kind==='union-assault'?0:-rig.recoil*.35;rig.torso.rotation.x=u.spec.category==='tower'||u.kind==='merc-assault'||u.kind==='scorp-assault'||u.kind==='union-assault'?0:(u.kind.endsWith('-asv')?-(u===sim.mounted?sim.pitch:u.aimPitch):u.kind==='darken-tactical'&&u.alive?DARKEN_TACTICAL_HUNCH:0)-rig.recoil*.045;this.updateGait(u,rig,dt);this.updateAipShadow(u);rig.torso.rotation.y=(u.kind==='merc-meson-tower'||u.kind==='scorp-meson-tower'||u.kind==='scorp-popup-turret'||u.kind==='scorp-rocket-tower')?u.aim:u.spec.category==='tower'||u.spec.torsoLimit===0?0:u.aim-u.yaw;if(u.kind!=='merc-assault'&&u.kind!=='scorp-assault'&&u.kind!=='union-assault')rig.torso.rotation.z=-rig.root.rotation.z*.65;rig.root.setEnabled(!((u===sim.mounted||u===sim.passenger)&&this.mode===0&&!sim.guidedMissile&&this.completionTime===null));if(rig.cannon){rig.cannon.rotation.x=-(u===sim.mounted?sim.pitch:u.aimPitch);if(u.kind==='union-meson-tower')rig.cannon.rotation.y=u.aim;}this.updateDamage(u,rig,dt);}
+  update(dt:number){this.updateMineControlSmoke(dt);const sim=this.sim;this.groundShieldTime+=dt;for(const shield of sim.mission.groundShields??[]){const enabled=sim.facilities.some(f=>f.id===shield.powerPlantId&&f.alive);this.groundShieldMeshes.get(shield.id)?.setEnabled(enabled);for(const flame of this.groundShieldFlames.get(shield.id)??[]){flame.mesh.setEnabled(enabled);if(!enabled||dt<=0)continue;for(let i=0;i<flame.base.length;i+=3){if(flame.base[i+1]<.5)continue;const along=shield.depth>=shield.width?flame.base[i+2]:flame.base[i],phase=along*.31-this.groundShieldTime*3.1+flame.phase,spike=Math.pow(Math.max(0,Math.sin(phase)),2)*.55+Math.pow(Math.max(0,Math.sin(phase*.47+1.4)),2)*.45;flame.positions[i+1]=.12+flame.height*(.32+.62*spike);}flame.mesh.updateVerticesData(VertexBuffer.PositionKind,flame.positions);}}for(const unit of sim.units)if(unit.alive&&!this.rigs.has(unit.id))this.makeMech(unit);for(const river of terrainRivers(sim.mission.terrain))for(const side of [-1,1]){const hinge=this.scene.getTransformNodeByName(river===sim.mission.terrain.river?`bridge-hinge-${side}`:`bridge-hinge-${river.bridgeId}-${side}`);if(hinge){const intro=sim.mission.openingBridgeRaise,raised=sim.raisedBridges.has(river.bridgeId),amount=intro&&intro.bridgeId===river.bridgeId&&raised&&sim.time<intro.duration?sim.time/intro.duration:raised?1:0;hinge.rotation.z=-side*Math.PI*.48*amount;}}for(const facility of sim.facilities){const root=this.scene.getTransformNodeByName(`facility-${facility.id}`);root?.setEnabled(facility.alive&&!(sim.insideFacility===facility&&this.mode===0&&this.completionTime===null));this.facilityRuins.get(facility.id)?.setEnabled(!facility.alive);}const detected=new Set(sim.detectedMines.map(m=>m.id));for(const [id,mesh] of this.mineRigs)mesh.isVisible=detected.has(id);this.updateDestructions(dt);for(const u of sim.units){const rig=this.rigs.get(u.id);if(!rig)continue;if(!u.alive&&!this.destructions.has(u.id)){this.retireVehicle(u);continue;}rig.recoil=Math.max(0,rig.recoil-dt*9);rig.torso.position.z=u.spec.category==='tower'||u.kind==='merc-assault'||u.kind==='scorp-assault'||u.kind==='union-assault'?0:-rig.recoil*.35;rig.torso.rotation.x=u.spec.category==='tower'||u.kind==='merc-assault'||u.kind==='scorp-assault'||u.kind==='union-assault'?0:(u.kind.endsWith('-asv')?-(u===sim.mounted?sim.pitch:u.aimPitch):u.kind==='darken-tactical'&&u.alive?DARKEN_TACTICAL_HUNCH:0)-rig.recoil*.045;this.updateGait(u,rig,dt);this.updateAipShadow(u);rig.torso.rotation.y=(u.kind==='merc-meson-tower'||u.kind==='scorp-meson-tower'||u.kind==='scorp-popup-turret'||u.kind==='scorp-rocket-tower')?u.aim:u.spec.category==='tower'||u.spec.torsoLimit===0?0:u.aim-u.yaw;if(u.kind!=='merc-assault'&&u.kind!=='scorp-assault'&&u.kind!=='union-assault')rig.torso.rotation.z=-rig.root.rotation.z*.65;rig.root.setEnabled(!((u===sim.mounted||u===sim.passenger)&&this.mode===0&&!sim.guidedMissile&&this.completionTime===null));if(rig.cannon){rig.cannon.rotation.x=-(u===sim.mounted?sim.pitch:u.aimPitch);if(u.kind==='union-meson-tower')rig.cannon.rotation.y=u.aim;}this.updateDamage(u,rig,dt);}
     this.updateSoldiers(dt);
     const p=sim.player;const yaw=sim.aim;const height=sim.eyeHeight;
     const guided=sim.guidedMissile;

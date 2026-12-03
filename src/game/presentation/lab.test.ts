@@ -11,7 +11,7 @@ import {LAB_INITIAL,LAB_FACTIONS,labAnnouncement,labCallout,labIdleYaw,labItems,
 import {resolveVehicle} from '../content/vehicles.ts';
 import {MISSIONS} from '../content/missions/index.ts';
 import {makeBase} from './base.ts';
-import {buildVehicleModel,buildSoldierModel,buildLaserProjectile,buildRocketProjectile,buildGunTracer,poseHawkWalk} from './renderer.ts';
+import {buildVehicleModel,buildSoldierModel,buildLaserProjectile,buildRocketProjectile,buildGunTracer,poseHawkWalk,poseSoldierWalk} from './renderer.ts';
 
 test('LAB lists every defined chassis, including those absent from the selected mission',()=>{
  const vehicleKinds=LAB_FACTIONS.flatMap(faction=>labItems('vehicles',faction).map(item=>item.kind!));
@@ -91,7 +91,7 @@ test('LAB announces a vehicle or building only when the selection changes, using
  assert.equal(labCallout(labItems('structures','darken').find(item=>item.name==='Darken Rocket Tower'))?.ja,'ダーケン軍 ロケットタワー');
  assert.equal(labCallout(labItems('structures','merc').find(item=>item.name==='Merc Rocket Tower'))?.ja,'マーグ軍 ロケットタワー');
  assert.deepEqual(labMotion(labItems('structures','scorp').find(item=>item.building)),{turn:true,walk:false});
- assert.deepEqual(labMotion(labItems('personnel','union')[0]),{turn:false,walk:false});
+ for(const faction of LAB_FACTIONS)assert.deepEqual(labMotion(labItems('personnel',faction)[0]),{turn:true,walk:true});
  assert.deepEqual(labMotion(labItems('weapons','darken')[0]),{turn:false,walk:false});
  assert.equal(labIdleYaw(0),0);
  const step=labIdleYaw(1);
@@ -151,8 +151,13 @@ test('LAB uses the same vehicle and soldier mesh builders as the battlefield',()
  }
  const cruiser=buildVehicleModel(scene,makeUnit('walk-cruiser','merc-cruiser',0,0,false),material);
  poseHawkWalk(cruiser,'merc-cruiser',1,.72);assert.equal(cruiser.legs.length,0);cruiser.root.dispose(false,true);
- const soldier=buildSoldierModel(scene,'lab-scorp',false,'scorp','scorp',material).root;
- assert.ok(soldier.getChildMeshes().length>5);soldier.dispose(false,true);scene.dispose();engine.dispose();
+ const soldier=buildSoldierModel(scene,'lab-scorp',false,'scorp','scorp',material);
+ assert.ok(soldier.root.getChildMeshes().length>5);
+ poseSoldierWalk(soldier,0,.72);const planted=soldier.legs[0].rotation.x;
+ poseSoldierWalk(soldier,1.4,.72);
+ assert.notEqual(planted,soldier.legs[0].rotation.x);
+ assert.equal(soldier.root.rotation.y,0);
+ soldier.root.dispose(false,true);scene.dispose();engine.dispose();
 });
 
 test('LAB projectile previews share battlefield geometry and keep absent models explicit',()=>{

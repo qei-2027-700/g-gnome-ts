@@ -171,6 +171,7 @@ export function validateMissions(missions:readonly MissionDefinition[]):string[]
   if(mission.initialYaw!==undefined&&!Number.isFinite(mission.initialYaw))fail('initialYaw must be finite');
   const rivers=[...(mission.terrain.river?[mission.terrain.river]:[]),...(mission.terrain.rivers??[])];unique(rivers.map(r=>r.bridgeId),'bridge ID');
   for(const id of mission.initialRaisedBridges??[])if(!rivers.some(r=>r.bridgeId===id))fail(`initial raised bridge is missing: ${id}`);
+  if(mission.openingBridgeRaise){const intro=mission.openingBridgeRaise;if(!rivers.some(r=>r.bridgeId===intro.bridgeId))fail(`opening bridge raise is missing: ${intro.bridgeId}`);if(!(intro.duration>0))fail('opening bridge raise needs a positive duration');}
   for(const river of rivers)if(river.path){if(river.path.length<2)fail('river path needs at least two points');for(const [i,point] of river.path.entries()){finitePoint(point,`river path point ${i+1}`);if(Math.abs(point.x)>mission.terrain.halfWidth||point.z<mission.terrain.minZ||point.z>mission.terrain.maxZ)fail(`river path point ${i+1} is outside terrain bounds`);}}
   for(const waypoint of mission.waypoints){finitePoint(waypoint,`waypoint ${waypoint.id}`);if(!(waypoint.radius>0))fail(`waypoint ${waypoint.id} needs a positive radius`);}
   for(const image of [mission.briefingPresentation?.mapPreview,mission.briefingPresentation?.vehiclePreview])if(image){

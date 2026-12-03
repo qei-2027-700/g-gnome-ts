@@ -44,7 +44,7 @@ export const MISSION_4_3:MissionDefinition={
  waypoints:[{id:1,...MAP_4_3_POINTS.waypoint1,radius:25},{id:2,...MAP_4_3_POINTS.waypoint2,radius:25},{id:3,...MAP_4_3_POINTS.waypoint3,radius:35}],
  objectives:[{id:'cross-war-zone',type:'reach',waypointId:3,label:{ja:'戦域を横断してWP3へ到達',en:'Cross the war zone and reach WP3'}}],
  initialRaisedBridges:['war-north-bridge'],
- minefields:[{id:'east-minefield',...p(273,192),width:60,depth:60,triggerRadius:7,warningRange:90,mines:[{id:'east-mine-1',...p(265,186)},{id:'east-mine-2',...p(278,190)},{id:'east-mine-3',...p(272,200)}]}],
+ minefields:[{id:'east-minefield',controlFacilityId:'minefield-control',...p(273,192),width:60,depth:60,triggerRadius:7,warningRange:90,mines:[{id:'east-mine-1',...p(265,186)},{id:'east-mine-2',...p(278,190)},{id:'east-mine-3',...p(272,200)}]}],
  base:{name:'War Zone facilities',faction:'darken',...p(200,215),width:1000,depth:850,buildings:[
   {id:'north-bridge-control',kind:'bridge-control',bridgeId:'war-north-bridge',name:'North Bridge Control',...p(226,137),width:24,depth:20,height:8,iff:'2620',boardable:true},
   {id:'minefield-control',kind:'mine-control',name:'Minefield Control',...p(310,196),width:22,depth:18,height:7},

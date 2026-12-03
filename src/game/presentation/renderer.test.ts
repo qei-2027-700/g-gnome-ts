@@ -271,6 +271,10 @@ test('3-4 elevator appears and mine control destruction hides the minefield and 
   world.update(.3);
   assert.equal(minefield?.isEnabled(),false);
   assert.ok(world.scene.getMeshByName('mine-control-smoke'));
+  const site=world.scene.meshes.filter(mesh=>mesh.name==='mine-site-smoke');
+  assert.equal(site.length,1);
+  const mines=sim.mission.minefields!.flatMap(field=>field.controlFacilityId===control.id?field.mines:[]);
+  assert.ok(mines.some(mine=>Math.hypot(site[0]!.position.x-mine.x,site[0]!.position.z-mine.z)<2));
   const fire=world.scene.getTransformNodeByName(`mine-control-fire-${control.id}`);
   assert.equal(fire?.getChildMeshes().filter(mesh=>mesh.name==='mine-control-flame').length,8);
   world.update(1/60);assert.notEqual(fire?.getChildMeshes()[0]?.scaling.y,1);
@@ -755,7 +759,7 @@ test('external ASV camera keeps its position and horizontal bearing while follow
 });
 
 test('Ul-Urit base and red minefield render, detector exposes only nearby live mines, and 1-1 removes them',async()=>{const {MISSION_3_3}=await import('../content/missions/mission-3-3.ts'),engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4}),s=new Simulation('Easy',MISSION_3_3),world=new World({} as HTMLCanvasElement,s,engine);world.update(0);assert.equal(world.scene.getMeshByName('ul-urit-base-pad'),null);assert.equal(world.scene.getMeshByName('base-hangar-door'),null);assert.equal(world.scene.getMeshByName('base-perimeter-wall'),null);assert.ok(world.scene.getMeshByName('command-center'));assert.ok(world.scene.getMeshByName('minefield-control'));assert.equal(world.scene.meshes.filter(m=>m.name==='tower-column').length,2);assert.ok(world.scene.getMeshByName('red-minefield'));assert.ok(world.scene.meshes.filter(m=>m.name==='detected-mine').every(m=>!m.isVisible));
- s.eject('ground');const detector=s.units.find(u=>u.id==='scorp-asv')!;detector.pilot=false;s.human={x:detector.x,z:detector.z};assert.ok(s.board());detector.x=-500;detector.z=0;world.update(0);assert.ok(world.scene.meshes.some(m=>m.name==='detected-mine'&&m.isVisible));world.reset(new Simulation());world.update(0);assert.equal(world.scene.getMeshByName('red-minefield'),null);assert.equal(world.scene.getMeshByName('command-center'),null);assert.equal(world.scene.getMeshByName('minefield-control'),null);engine.dispose();});
+ s.eject('ground');const detector=s.units.find(u=>u.id==='scorp-asv')!;detector.pilot=false;s.human={x:detector.x,z:detector.z};assert.ok(s.board());detector.x=-500;detector.z=0;world.update(0);assert.ok(world.scene.meshes.some(m=>m.name==='detected-mine'&&m.isVisible));const approach=world.scene.getTransformNodeByName('minefield-base-approach');assert.equal(approach?.isEnabled(),true);const control=s.facilities.find(f=>f.id==='ul-urit-mine-control')!;s.damageFacility(control,control.health,{x:control.x,y:3,z:control.z});world.update(.3);assert.equal(approach?.isEnabled(),false);const site=world.scene.meshes.filter(m=>m.name==='mine-site-smoke');assert.equal(site.length,1);assert.ok(MISSION_3_3.minefields![0]!.mines.some(mine=>Math.hypot(site[0]!.position.x-mine.x,site[0]!.position.z-mine.z)<2));world.reset(new Simulation());world.update(0);assert.equal(world.scene.getMeshByName('red-minefield'),null);assert.equal(world.scene.getMeshByName('command-center'),null);assert.equal(world.scene.getMeshByName('minefield-control'),null);engine.dispose();});
 
 test('external HAWC camera position stays fixed while vertical view follows pitch in rear and diagonal views',async()=>{
  const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4}),sim=new Simulation(),world=new World({} as HTMLCanvasElement,sim,engine);
@@ -910,6 +914,7 @@ test('player and Scorp infantry keep a smooth eight-head silhouette with longer 
   assert.ok(Math.abs(bodyBounds.minimumWorld.y-pelvisBounds.maximumWorld.y)<.02);
   assert.equal((head.material as import('@babylonjs/core/Materials/standardMaterial.js').StandardMaterial).diffuseTexture,null);
  }
+ const scorpRig=world.soldierRigs.get(person.id)!;assert.ok(scorpRig.root.getChildMeshes().some(m=>m.name==='scorp-chest-emblem'));assert.ok(scorpRig.root.getChildMeshes().some(m=>m.name==='scorp-claw'));
  engine.dispose();
 });
 test('destroyed fixed tower leaves a permanent wreck after flames expire while normal wrecks vanish, and retry clears it',async()=>{
@@ -1015,9 +1020,10 @@ test('Union Sentry has a low central cabin and high M-shaped shoulders with matc
 test('Union infantry wears white from helmet to boots and death produces temporary red blood instead of a blast',()=>{
  const sim=new Simulation();sim.units=[];const soldier=sim.forceEject(makeUnit('white','union-sentry',0,25,true))!;soldier.flight=null;
  const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4}),world=new World({} as HTMLCanvasElement,sim,engine);world.update(0);
- const merc=sim.forceEject(makeUnit('merc','merc-sentry',4,25,true))!;merc.flight=null;world.update(0);const mercRig=world.soldierRigs.get(merc.id)!;assert.ok((mercRig.root.getChildMeshes().find(m=>m.name==='soldier-head')!.material as any).diffuseColor.r<.8);
+ const merc=sim.forceEject(makeUnit('merc','merc-sentry',4,25,true))!;merc.flight=null;world.update(0);const mercRig=world.soldierRigs.get(merc.id)!;const mercFace=(mercRig.root.getChildMeshes().find(m=>m.name==='soldier-head')!.material as any).diffuseColor;assert.ok(mercFace.b<.7&&mercFace.r>mercFace.b);
  const rig=world.soldierRigs.get(soldier.id)!;
  for(const name of ['soldier-helmet','soldier-head','soldier-body','soldier-hand','soldier-boot']){const mesh=rig.root.getChildMeshes().find(m=>m.name===name)!;const color=(mesh.material as any).diffuseColor;assert.ok(color.r>.85&&color.g>.85&&color.b>.85,name);}
+ const visor=rig.root.getChildMeshes().find(m=>m.name==='soldier-visor')!;assert.ok((visor.material as any).diffuseColor.r<.2);assert.ok(rig.root.getChildMeshes().some(m=>m.name==='union-chest-stripe'));
  world.event({type:'soldier-death',soldier,position:{x:soldier.x,y:1,z:soldier.z}});const blood=world.scene.meshes.filter(m=>m.name==='infantry-blood');assert.equal(blood.length,16);assert.equal(world.scene.meshes.filter(m=>m.name==='blast').length,0);
  const red=(blood[0].material as any).diffuseColor;assert.ok(red.r>red.g*4);world.update(.7);assert.ok(blood.every(m=>m.isDisposed()));engine.dispose();
 });
@@ -1053,7 +1059,7 @@ test('Merc ground infantry use blue, white, black and gray for enemy pilots and 
  const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4}),world=new World({} as HTMLCanvasElement,sim,engine);world.mode=2;world.update(0);
  for(const id of ['player',pilot.id]){const rig=world.soldierRigs.get(id)!;assert.equal(rig.root.metadata.faction,'merc');const meshes=rig.root.getChildMeshes();
   const tint=(name:string)=>(meshes.find(m=>m.name===name)!.material as import('@babylonjs/core/Materials/standardMaterial.js').StandardMaterial).diffuseColor.toHexString().toLowerCase();
-  assert.equal(tint('soldier-body'),MERC_INFANTRY_PALETTE.blue);assert.equal(tint('merc-white-chest'),MERC_INFANTRY_PALETTE.white);assert.equal(tint('soldier-boot'),MERC_INFANTRY_PALETTE.black);assert.equal(tint('soldier-belt'),MERC_INFANTRY_PALETTE.gray);assert.equal(tint('soldier-head'),MERC_INFANTRY_PALETTE.face);
+  assert.equal(tint('soldier-body'),MERC_INFANTRY_PALETTE.blue);assert.equal(tint('merc-white-chest'),MERC_INFANTRY_PALETTE.white);assert.equal(tint('soldier-boot'),MERC_INFANTRY_PALETTE.boot);assert.equal(tint('soldier-belt'),MERC_INFANTRY_PALETTE.gray);assert.equal(tint('soldier-head'),MERC_INFANTRY_PALETTE.face);assert.equal(tint('merc-shin-chevron'),MERC_INFANTRY_PALETTE.chevron);assert.equal(tint('soldier-hand'),MERC_INFANTRY_PALETTE.black);
  }
  assert.equal(pilot.flight,null);engine.dispose();
 });
@@ -1472,11 +1478,20 @@ test('curved 4-2 river has a recessed bed and oriented bridge leaves',async()=>{
 
 test('4-3 renders four lava channels and four bridge decks',async()=>{
  const {MISSION_4_3}=await import('../content/missions/mission-4-3.ts');const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4});
- try{const world=new World({} as HTMLCanvasElement,new Simulation('Easy',MISSION_4_3),engine);world.update(0);
+ try{const sim=new Simulation('Easy',MISSION_4_3),world=new World({} as HTMLCanvasElement,sim,engine);world.update(0);
   assert.equal(MISSION_4_3.terrain.biome,'volcanic');assert.equal(world.scene.getMaterialByName('volcanic-ground')?.getActiveTextures()[0]?.name,'mottled-volcanic-ground');assert.ok(world.scene.getMaterialByName('basalt-mountain'));assert.equal(world.scene.meshes.some(mesh=>mesh.name==='scrub'),false);
   const lava=world.scene.meshes.filter(mesh=>mesh.name==='river-water');assert.equal(lava.length,4);
   for(const mesh of lava){const color=(mesh.material as import('@babylonjs/core/Materials/standardMaterial.js').StandardMaterial).diffuseColor;assert.ok(color.r>color.b);}
   for(const river of MISSION_4_3.terrain.rivers!)for(const side of [-1,1])assert.ok(world.scene.getTransformNodeByName(`bridge-hinge-${river.bridgeId}-${side}`));
+  const field=world.scene.getTransformNodeByName('minefield-east-minefield');
+  assert.equal(field?.isEnabled(),true);assert.ok(field?.getChildMeshes().some(mesh=>mesh.name==='red-minefield'));
+  const control=sim.facilities.find(f=>f.id==='minefield-control')!;
+  sim.damageFacility(control,control.health,{x:control.x,y:3,z:control.z});
+  world.update(.3);
+  assert.equal(field?.isEnabled(),false);
+  const site=world.scene.meshes.filter(mesh=>mesh.name==='mine-site-smoke');
+  assert.equal(site.length,1);
+  assert.ok(MISSION_4_3.minefields![0]!.mines.some(mine=>Math.hypot(site[0]!.position.x-mine.x,site[0]!.position.z-mine.z)<2));
  }finally{engine.dispose();}
 });
 test('4-4 renders one lava ribbon and one bridge deck',async()=>{
@@ -1569,6 +1584,16 @@ test('3-4 terrain renders both blocked color regions and projects the player ont
   assert.equal(world.scene.meshes.filter(mesh=>mesh.name.startsWith('3-4-slope-')||mesh.name.startsWith('3-4-plateau-')).length,MISSION_3_4.terrain.cliffs!.length);
   assert.ok(world.scene.getMaterialByName('map-slope'));
   assert.ok(world.scene.getMaterialByName('map-plateau'));
+  world.update(0);
+  assert.ok(Math.abs(world.scene.getTransformNodeByName('bridge-hinge-1')!.rotation.z)<1e-6);
+  assert.ok(Math.abs(world.scene.getTransformNodeByName('bridge-hinge--1')!.rotation.z)<1e-6);
+  sim.time=MISSION_3_4.openingBridgeRaise!.duration/2;world.update(0);
+  const mid=Math.abs(world.scene.getTransformNodeByName('bridge-hinge-1')!.rotation.z);
+  assert.ok(mid>.6&&mid<1,'the opening bridge is halfway up');
+  sim.time=MISSION_3_4.openingBridgeRaise!.duration;world.update(0);
+  assert.ok(Math.abs(world.scene.getTransformNodeByName('bridge-hinge-1')!.rotation.z)>1.4);
+  sim.raisedBridges.delete('ur-alr-bridge');world.update(0);
+  assert.ok(Math.abs(world.scene.getTransformNodeByName('bridge-hinge-1')!.rotation.z)<1e-6);
  }finally{engine.dispose();}
 });
 

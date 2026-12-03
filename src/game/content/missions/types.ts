@@ -49,6 +49,8 @@ export type MissionDefinition={
  supplies?:readonly ({waypointId:number;kind:'ammunition'}|{waypointId:number;kind:'shield-doubler';duration:number})[];
  airSupport?:{unitId:string};
  initialRaisedBridges?:readonly string[];
+ // Visual only. The bridge stays in raisedBridges; the deck lifts from flat to raised over duration seconds from t=0.
+ openingBridgeRaise?:{bridgeId:string;duration:number};
  facilityIffDisguise?:{facilityId:string;enemyIff:string;footIff:string;vehicleIds:readonly string[]};
  lures?:readonly {unitId:string;weapon:MissileWeapon;hits:number;onFootResponse?:'ram-player'}[];
  tuning:Record<Difficulty,{interval:number}>;

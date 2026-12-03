@@ -777,6 +777,12 @@ test('3-4 traces the west-bank crossing, impassable color regions and southeast 
  const s=new Simulation('Easy',MISSION_3_4),river=MISSION_3_4.terrain.river!,control=s.facilities.find(f=>f.id==='bridge-control')!,hq=s.facilities.find(f=>f.id==='ur-alr-hq')!;
  assert.equal(s.mounted?.kind,'scorp-tactical');assert.equal(s.units.find(u=>u.id==='thane-td')?.kind,'scorp-tactical');
  assert.equal(s.mission.objectives.length,4);assert.ok(s.raisedBridges.has('ur-alr-bridge'));
+ assert.equal(s.mission.openingBridgeRaise?.bridgeId,'ur-alr-bridge');assert.equal(s.mission.openingBridgeRaise?.duration,6);
+ assert.equal(s.objectiveStates.find(o=>o.id==='bridge-defense')?.done,false);
+ assert.equal(river.width,48);assert.equal(river.bridgeWidth,72);assert.equal(s.mission.terrain.halfWidth,1408);
+ assert.equal(s.mission.waypoints[2]!.radius,56);
+ const scaledCliff=s.mission.terrain.cliffs!.find(c=>c.id==='3-4-slope-1')!;
+ assert.equal(scaledCliff.width,64);assert.equal(scaledCliff.height,72);
  assert.ok(s.player.x<MAP_3_4_POINTS.bridge.x&&control.x<MAP_3_4_POINTS.bridge.x);
  assert.ok(s.units.find(u=>u.id==='thane-td')!.z<s.player.z,'Thane starts behind the player, facing northwest');
  assert.equal(s.iff,'4033','the opening cockpit reference shows the starting IFF');
@@ -787,7 +793,12 @@ test('3-4 traces the west-bank crossing, impassable color regions and southeast 
  assert.ok(s.mission.waypoints[0]!.x<s.mission.waypoints[1]!.x&&s.mission.waypoints[1]!.x<s.mission.waypoints[2]!.x);
  assert.equal(hq.x,MAP_3_4_POINTS.finalBase.x);assert.equal(hq.z,MAP_3_4_POINTS.finalBase.z);
  const tower=s.units.find(u=>u.id==='east-meson-tower')!;
- assert.equal(tower.kind,'scorp-meson-tower');assert.ok(tower.x>MAP_3_4_POINTS.bridge.x);
+ assert.equal(tower.kind,'scorp-meson-tower');assert.ok(tower.x>MAP_3_4_POINTS.bridge.x);assert.equal(tower.spec.ai.detection,280);
+ const sentry=s.units.find(u=>u.id==='east-bank-sentry')!;
+ assert.equal(sentry.kind,'scorp-sentry');assert.equal(sentry.iff,'3317');assert.equal(sentry.pilot,true);
+ assert.ok(!sentry.spec.weapons.includes('LaserSite'));
+ assert.ok(sentry.x>tower.x&&sentry.z<tower.z&&Math.hypot(sentry.x-tower.x,sentry.z-tower.z)<80);
+ assert.ok(!s.mission.objectives.some(o=>o.type==='neutralize'&&o.unitIds.includes(sentry.id)));
  assert.ok(river.path!.length>12);assert.ok(Math.abs(river.path![0]!.z-river.path!.at(-1)!.z)>1000);
  assert.ok(s.mission.terrain.cliffs!.some(c=>c.surface==='slope')&&s.mission.terrain.cliffs!.some(c=>c.surface==='plateau'));
  assert.equal(s.mission.terrain.cliffs!.length,308);
@@ -805,6 +816,13 @@ test('3-4 traces the west-bank crossing, impassable color regions and southeast 
  s.mounted!.x=hawk.x-40;s.mounted!.z=hawk.z;
  let worst=0;for(let i=0;i<30;i++){const t=performance.now();s.tick(1/60,idle);worst=Math.max(worst,performance.now()-t);}
  assert.ok(worst<250,`tick took ${worst.toFixed(0)}ms`);
+ const openNeighbor=map34PixelToWorld(338,360);
+ s.mounted!.x=openNeighbor.x;s.mounted!.z=openNeighbor.z;s.human.x=openNeighbor.x;s.human.z=openNeighbor.z;
+ const thaneFollow=s.units.find(u=>u.id==='thane-td')!;thaneFollow.x=openNeighbor.x-20;thaneFollow.z=openNeighbor.z;
+ assert.deepEqual(s.sendAllyOrder('thane','follow').accepted,['thane-td']);
+ let followWorst=0;for(let i=0;i<120;i++){const t=performance.now();s.tick(1/60,idle);followWorst=Math.max(followWorst,performance.now()-t);}
+ assert.equal(s.status,'running');
+ assert.ok(followWorst<120,`waypoint 3 follow tick took ${followWorst.toFixed(0)}ms`);
  s.units=[];s.mounted=null;s.mission.base=undefined;
  s.human=map34PixelToWorld(95,200);s.move(s.human,-Math.PI/2,140);
  assert.ok(s.human.x>map34PixelToWorld(78,200).x,'the bright slope stops travel from the dark plain');
@@ -860,11 +878,11 @@ test('3-4 squad appears and accepts radio only upon waypoint 2 arrival',()=>{
  assert.equal(s.radioMembers.find(m=>m.personId==='sheridan')?.available,true);
  assert.deepEqual(s.sendAllyOrder('kylie','follow').accepted,['kylie-td']);
  s.tick(1/60,idle);assert.equal(s.units.filter(u=>u.personId==='kylie'||u.personId==='sheridan').length,2);
- const hq=MAP_3_4_POINTS.waypoint3,near={x:472,z:-504};
+ const hq=MAP_3_4_POINTS.waypoint3,near=map34PixelToWorld(338,360);
  const clearance=buildingClearance(player)+.5;
  const boxes=s.terrainObstacles.map(b=>({x:b.x,z:b.z,width:b.width+clearance*2,depth:b.depth+clearance*2}));
  const valley=allyRoute(player,near,s.mission.terrain,[],boxes);
- assert.ok(valley&&Math.hypot(valley.at(-1)!.x-hq.x,valley.at(-1)!.z-hq.z)<=28,'the traced valley reaches waypoint 3');
+ assert.ok(valley&&Math.hypot(valley.at(-1)!.x-hq.x,valley.at(-1)!.z-hq.z)<=s.mission.waypoints[2]!.radius,'the traced valley reaches waypoint 3');
  assert.equal(kylie.order?.kind,'follow');assert.equal(sheridan.order?.kind,'follow');
  assert.equal(s.events.filter(e=>e.type==='mission-radio'&&e.text==='rendezvous').length,1);
  const mineControl=s.facilities.find(f=>f.id==='ur-alr-mine-control')!,rocket=s.units.find(u=>u.id==='base-rocket-tower')!;
@@ -962,10 +980,11 @@ test('3-4 bridge crew exits after GASHR and the far-bank tower respects IFF',()=
  s.selected=thane.id;assert.deepEqual(s.sendAllyOrder('thane','board').accepted,[thane.id]);
  for(let i=0;i<150&&(!thane.pilot||thane.iff!=='3317');i++)s.tick(1/60,idle);
  assert.equal(thane.pilot,true);assert.equal(thane.iff,'3317');
+ s.units.find(u=>u.id==='east-bank-sentry')!.pilot=false;
  s.mounted!.x=tower.x-48;s.mounted!.z=tower.z;tower.pilot=true;
  for(let i=0;i<120;i++)s.tick(1/60,idle);
  assert.ok(!s.events.some(e=>e.type==='shot'&&e.unit===tower),'the matching vehicle IFF keeps the tower friendly');
- // Far enough that Thane's GASHR (80 m) cannot unseat the crew during the acquisition wait, still inside the tower's 140 m detection.
+ // Far enough that Thane's GASHR (80 m) cannot unseat the crew during the acquisition wait, still inside the tower's detection.
  thane.x=tower.x-70;thane.z=tower.z+55;
  const exposedThane=s.forceEject(thane,'boarding')!;
  assert.equal(exposedThane.iff,'4033');
@@ -976,18 +995,28 @@ test('3-4 bridge crew exits after GASHR and the far-bank tower respects IFF',()=
  s.eject('ground');assert.equal(s.iff,'4033');assert.equal(s.isHostile(tower),true);
  for(let i=0;i<220;i++)s.tick(1/60,idle);
  assert.ok(s.events.some(e=>e.type==='shot'&&e.unit===tower),'the tower recognizes the player on foot');
- const atStart=new Simulation('Easy',MISSION_3_4),distantGuard=atStart.units.find(u=>u.id==='east-meson-tower')!;
+ const atStart=new Simulation('Easy',MISSION_3_4),distantGuard=atStart.units.find(u=>u.id==='east-meson-tower')!,distantSentry=atStart.units.find(u=>u.id==='east-bank-sentry')!;
  for(let i=0;i<180;i++)atStart.tick(1/60,idle);
  assert.ok(!atStart.events.some(e=>e.type==='shot'&&e.unit===distantGuard),'the far-bank tower does not fire at the initial position');
+ assert.ok(!atStart.events.some(e=>e.type==='shot'&&e.unit===distantSentry),'the far-bank sentry does not fire at the initial position');
  const exposed=new Simulation('Easy',MISSION_3_4),guard=exposed.units.find(u=>u.id==='east-meson-tower')!;
+ exposed.units.find(u=>u.id==='east-bank-sentry')!.pilot=false;
  exposed.mounted!.x=guard.x-48;exposed.mounted!.z=guard.z;
  for(let i=0;i<220;i++)exposed.tick(1/60,idle);
  assert.ok(exposed.events.some(e=>e.type==='shot'&&e.unit===guard),'the tower fires at a visible player before IFF alignment');
  const disguised=new Simulation('Easy',MISSION_3_4),friendlyGuard=disguised.units.find(u=>u.id==='east-meson-tower')!;
+ disguised.units.find(u=>u.id==='east-bank-sentry')!.pilot=false;
  disguised.mounted!.x=friendlyGuard.x-48;disguised.mounted!.z=friendlyGuard.z;
  assert.ok(disguised.changeIff(friendlyGuard.iff));
  for(let i=0;i<120;i++)disguised.tick(1/60,idle);
  assert.ok(!disguised.events.some(e=>e.type==='shot'&&e.unit===friendlyGuard),'the matching IFF prevents tower fire');
+ const post=new Simulation('Easy',MISSION_3_4),parked=post.units.find(u=>u.id==='east-meson-tower')!,gun=post.units.find(u=>u.id==='east-bank-sentry')!;
+ parked.pilot=false;post.mounted!.x=gun.x-80;post.mounted!.z=gun.z;
+ for(let i=0;i<220;i++)post.tick(1/60,idle);
+ assert.ok(post.events.some(e=>e.type==='shot'&&e.unit===gun),'the sentry beside the tower fires while IFF differs');
+ post.events.length=0;assert.ok(post.changeIff(gun.iff));
+ for(let i=0;i<120;i++)post.tick(1/60,idle);
+ assert.ok(!post.events.some(e=>e.type==='shot'&&e.unit===gun),'the sentry stops when IFF matches');
 });
 function riverBank(path:readonly {x:number;z:number}[],x:number,z:number){
  let best=Infinity,side=0;
@@ -1074,6 +1103,11 @@ test('4-3 starts with Kylie and Thane mounted and the Darken Sentry waits about 
  const s=new Simulation('Easy',MISSION_4_3),attacker=s.units.find(u=>u.id==='darken-opening-sentry')!;
  assert.equal(s.mounted?.kind,'union-tactical');assert.equal(s.units.find(u=>u.id==='kylie-asv')?.personId,'kylie');assert.equal(s.units.find(u=>u.id==='thane-sentry')?.personId,'thane');
  assert.equal(attacker.kind,'darken-sentry');assert.equal(s.mission.assaults?.find(a=>a.unitId===attacker.id)?.targetId,'union-player');
+ const control=s.facilities.find(f=>f.id==='minefield-control')!;
+ assert.equal(s.mission.minefields![0]!.controlFacilityId,control.id);
+ assert.ok(s.mines.some(mine=>!mine.spent));
+ s.damageFacility(control,control.health,{x:control.x,y:3,z:control.z});
+ assert.equal(control.alive,false);assert.ok(s.mines.every(mine=>mine.spent));
  advance(s,240);assert.equal(attacker.alert,false);assert.equal(attacker.speed,0);
  advance(s,70);assert.equal(attacker.alert,true);
 });

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Simulation,makeUnit,distance,type Input} from './simulation.ts';
+import {Simulation,makeUnit,distance,CONFUSED_RETALIATION_SECONDS,type Input} from './simulation.ts';
 import {MISSION_3_3} from '../content/missions/mission-3-3.ts';
 import {MISSION_4_2} from '../content/missions/mission-4-2.ts';
 import {DEFAULT_MISSION} from '../content/missions/index.ts';
@@ -55,15 +55,24 @@ test('enemy Union Sentry keeps firing from a clear position',()=>{
  const shots:number[]=[];for(let i=0;i<600;i++){s.tick(1/60,idle);if(s.events.some(event=>event.type==='shot'&&event.unit===enemy))shots.push(s.time);s.events=[];}
  assert.ok(shots.length>=3,`shots: ${shots.length}`);assert.ok(shots[2]-shots[0]<3,`first three shots span ${(shots[2]-shots[0]).toFixed(2)}s`);
 });
-test('matching IFF damage does not trigger retaliation',()=>{
+test('matching IFF damage draws a short confused return without a chase',()=>{
  const {s,enemy}=setup();s.mounted!.x=0;s.mounted!.z=245;enemy.z=300;enemy.yaw=enemy.aim=Math.PI;enemy.iff='1234';
  assert.ok(s.changeIff(enemy.iff));tick(s,.1);assert.equal(enemy.alert,false);
- s.damage(enemy,2,'hull',undefined,s.mounted,'RAID');assert.equal(enemy.aggressorId,null);tick(s,3);
  assert.ok(!s.events.some(event=>event.type==='shot'&&event.unit===enemy));
+ const home={x:enemy.x,z:enemy.z};
+ s.damage(enemy,2,'hull',undefined,s.mounted,'RAID');assert.equal(enemy.aggressorId,'player');
+ tick(s,1.2);
+ assert.ok(s.events.some(event=>event.type==='shot'&&event.unit===enemy));
+ assert.ok(Math.hypot(enemy.x-home.x,enemy.z-home.z)<1);
+ tick(s,CONFUSED_RETALIATION_SECONDS);
+ s.events=[];
+ tick(s,1.2);
+ assert.ok(!s.events.some(event=>event.type==='shot'&&event.unit===enemy));
+ assert.ok(Math.hypot(enemy.x-home.x,enemy.z-home.z)<1);
 });
 test('different IFF triggers retaliation even between vehicles of the same faction',()=>{
  const {s,enemy}=setup(),attacker=makeUnit('other-scorp','scorp-sentry',0,270,true);
- s.units.push(attacker);attacker.iff=enemy.iff;s.damage(enemy,1,'hull',undefined,attacker,'zWASP');assert.equal(enemy.aggressorId,null);
+ s.units.push(attacker);attacker.iff=enemy.iff;s.damage(enemy,1,'hull',undefined,attacker,'zWASP');assert.equal(enemy.aggressorId,attacker.id);
  attacker.iff='7777';s.damage(enemy,1,'hull',undefined,attacker,'zWASP');assert.equal(enemy.aggressorId,attacker.id);
 });
 
@@ -201,16 +210,27 @@ test('a garrison ally returns fire at an attacker outside detection without chas
  assert.equal(far.s.events.some(event=>event.type==='shot'&&event.unit===far.guard),false);
  assert.ok(Math.hypot(far.guard.x-parked.x,far.guard.z-parked.z)<1);
 });
-test('garrison return fire stops for a dead, empty, or same-IFF attacker',()=>{
- for(const end of ['dead','empty','friendly'] as const){
+test('garrison return fire stops for a dead or empty attacker, and a same-IFF hit only answers briefly',()=>{
+ for(const end of ['dead','empty'] as const){
   const {s,guard,attacker}=garrisonDuel('scorp-sentry',165);
-  if(end==='friendly')attacker.iff=guard.iff;
   s.damage(guard,5,'hull',undefined,attacker,'FIL-30');
   if(end==='dead')attacker.alive=false;
   if(end==='empty')attacker.pilot=false;
   tick(s,1.5);
   assert.equal(s.events.some(event=>event.type==='shot'&&event.unit===guard),false,end);
  }
+ const {s,guard,attacker}=garrisonDuel('scorp-sentry',165);
+ attacker.iff=guard.iff;
+ const home={x:guard.x,z:guard.z};
+ s.damage(guard,5,'hull',undefined,attacker,'FIL-30');
+ tick(s,1.5);
+ assert.ok(s.events.some(event=>event.type==='shot'&&event.unit===guard));
+ assert.ok(Math.hypot(guard.x-home.x,guard.z-home.z)<1);
+ tick(s,CONFUSED_RETALIATION_SECONDS);
+ s.events=[];
+ tick(s,1.5);
+ assert.equal(s.events.some(event=>event.type==='shot'&&event.unit===guard),false);
+ assert.ok(Math.hypot(guard.x-home.x,guard.z-home.z)<1);
 });
 test('a garrison rocket tower returns a missile past its detection range without moving',()=>{
  const {s,guard,attacker}=garrisonDuel('scorp-rocket-tower',300);

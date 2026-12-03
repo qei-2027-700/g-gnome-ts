@@ -14,7 +14,7 @@ import {MISSIONS,type MissionDefinition} from '../content/missions/index.ts';
 import {FACILITY_NAMES,type FacilityType} from '../simulation/facilities.ts';
 import {makeUnit} from '../simulation/simulation.ts';
 import {makeBase} from './base.ts';
-import {buildGunTracer,buildLaserProjectile,buildRocketProjectile,buildSoldierModel,buildVehicleModel,poseHawkWalk} from './renderer.ts';
+import {buildGunTracer,buildLaserProjectile,buildRocketProjectile,buildSoldierModel,buildVehicleModel,poseHawkWalk,poseSoldierWalk,type SoldierRig} from './renderer.ts';
 
 export type LabCategory='vehicles'|'structures'|'personnel'|'weapons';
 export type LabState={category:LabCategory;faction:Faction;index:number};
@@ -99,9 +99,12 @@ export function labAnnouncement(previousId:string|undefined,item:LabItem|undefin
 }
 export function labMove(state:LabState,step:number):LabState{const count=labItems(state.category,state.faction).length;return {...state,index:count?(state.index+step+count)%count:0};}
 const LAB_YAW_RATE=.75,LAB_WALK_RATE=2.4,LAB_WALK_RUN=.72;
+// ArcRotate beta is measured from +Y. PI/2 is level; this sits 10 degrees below it and looks slightly up.
+const LAB_CAMERA_BETA=Math.PI/2+10*Math.PI/180;
 export function labMotion(item:LabItem|undefined){
  if(item?.kind){const spec=resolveVehicle(item.kind);if(spec.category==='tower'||item.category==='structures')return {turn:true,walk:false};return {turn:true,walk:spec.category!=='hovercraft'&&!item.kind.endsWith('-asv')};}
  if(item?.category==='structures')return {turn:true,walk:false};
+ if(item?.category==='personnel')return {turn:true,walk:true};
  return {turn:false,walk:false};
 }
 export function labIdleYaw(seconds:number){return seconds*LAB_YAW_RATE;}
@@ -141,12 +144,12 @@ export function labMarkup(state:LabState,locale:'ja'|'en'){
 export class LabViewer {
  readonly engine:Engine;readonly scene:Scene;readonly camera:ArcRotateCamera;
  private observer:ResizeObserver;private modelRoot:TransformNode|undefined;private framedSize='';
- private vehicle:ReturnType<typeof buildVehicleModel>|undefined;private motion={turn:false,walk:false};private kind:VehicleKind|undefined;
+ private vehicle:ReturnType<typeof buildVehicleModel>|undefined;private soldier:SoldierRig|undefined;private motion={turn:false,walk:false};private kind:VehicleKind|undefined;
  private baseYaw=0;private clock=0;private phase=0;private held=false;private releaseHold=()=>{};
  constructor(private canvas:HTMLCanvasElement,item:LabItem,mission:MissionDefinition){
   this.engine=new Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true,limitDeviceRatio:2},true);
   this.scene=new Scene(this.engine);this.scene.clearColor=new Color4(0,0,0,1);
-  this.camera=new ArcRotateCamera('lab-camera',Math.PI/4,Math.PI/2.45,15,new Vector3(0,3,0),this.scene);
+  this.camera=new ArcRotateCamera('lab-camera',Math.PI/4,LAB_CAMERA_BETA,15,new Vector3(0,3,0),this.scene);
   this.camera.lowerBetaLimit=.15;this.camera.upperBetaLimit=Math.PI-.15;this.camera.lowerRadiusLimit=2;this.camera.upperRadiusLimit=120;this.camera.wheelPrecision=35;this.camera.attachControl(canvas,true);
   const ambient=new HemisphericLight('lab-fill',new Vector3(0,1,0),this.scene);ambient.intensity=1.05;
   const key=new DirectionalLight('lab-key',new Vector3(-.6,-1,.55),this.scene);key.intensity=1.4;
@@ -155,7 +158,7 @@ export class LabViewer {
   this.motion=labMotion(item);this.kind=item.kind;
   if(item.kind){this.vehicle=buildVehicleModel(this.scene,makeUnit('lab-vehicle',item.kind,0,0,false,item.overrides),material);root=this.vehicle.root;}
   else if(item.building){const building={...item.building,x:0,z:0,id:'lab-facility'};makeBase(this.scene,{...mission,base:{name:'LAB',faction:item.faction,x:0,z:0,width:building.width,depth:building.depth,buildings:[building]},minefields:[]});root=this.scene.getTransformNodeByName('facility-lab-facility')??undefined;}
-  else if(item.category==='personnel')root=buildSoldierModel(this.scene,'lab-soldier',false,item.faction,item.faction,material).root;
+  else if(item.category==='personnel'){this.soldier=buildSoldierModel(this.scene,'lab-soldier',false,item.faction,item.faction,material);root=this.soldier.root;}
   else if(item.weapon){const weapon=item.weapon;root=new TransformNode('lab-projectile',this.scene);
    if(weapon in LASERS){const gaus=(id?:string)=>{const meson=id==='GAUS30',paint=material(meson?'meson-ultramarine':'gaus-blue',meson?'#2015a6':'#388bff',true);if(meson)paint.disableLighting=true;return paint;};buildLaserProjectile(this.scene,weapon,'lab-laser',material,gaus).parent=root;}
    else if(weapon in MACHINE_GUNS)buildGunTracer(this.scene,new Vector3(0,0,-4),new Vector3(0,0,.8),weapon,'lab-tracer',material).parent=root;
@@ -173,6 +176,7 @@ export class LabViewer {
   if(!this.motion.turn&&!this.motion.walk)return;
   if(!this.held&&dt>0){this.clock+=dt;if(this.motion.walk)this.phase+=dt*LAB_WALK_RATE;if(this.motion.turn&&this.modelRoot)this.modelRoot.rotation.y=this.baseYaw+labIdleYaw(this.clock);}
   if(this.motion.walk&&this.vehicle&&this.kind)poseHawkWalk(this.vehicle,this.kind,this.phase,LAB_WALK_RUN);
+  if(this.motion.walk&&this.soldier)this.soldier.root.position.y=poseSoldierWalk(this.soldier,this.phase,LAB_WALK_RUN);
  }
  private frame(){
   const root=this.modelRoot,width=this.canvas.clientWidth,height=this.canvas.clientHeight,key=`${width}x${height}`;
@@ -183,7 +187,7 @@ export class LabViewer {
   const sphere=Math.max(reach,.5),half=Math.tan(this.camera.fov*.5),limit=Math.min(half,half*width/height),radius=sphere/limit*1.15;
   this.camera.target.set(pivot.x,y,pivot.z);this.camera.radius=radius;this.camera.lowerRadiusLimit=Math.max(1,radius*.28);this.camera.upperRadiusLimit=Math.max(20,radius*5);
  }
- view(angle:'front'|'side'|'back'){this.camera.alpha=angle==='front'?Math.PI/2:angle==='side'?0:-Math.PI/2;this.camera.beta=Math.PI/2.45;}
+ view(angle:'front'|'side'|'back'){this.camera.alpha=angle==='front'?Math.PI/2:angle==='side'?0:-Math.PI/2;this.camera.beta=LAB_CAMERA_BETA;}
  zoom(direction:'in'|'out'){this.camera.radius=Math.max(this.camera.lowerRadiusLimit!,Math.min(this.camera.upperRadiusLimit!,this.camera.radius*(direction==='in'?.8:1.25)));}
  dispose(){this.releaseHold();this.observer.disconnect();this.camera.detachControl();this.scene.dispose();this.engine.dispose();}
 }

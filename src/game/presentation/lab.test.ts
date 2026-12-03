@@ -29,9 +29,10 @@ test('LAB lists every defined chassis, including those absent from the selected 
  const mercRocket=labItems('structures','merc').find(item=>item.name==='Merc Rocket Tower');
  const mesonFactions=(Object.keys(VEHICLES) as (keyof typeof VEHICLES)[]).filter(kind=>kind.endsWith('-meson-tower')).map(kind=>VEHICLES[kind].faction).sort();
  assert.deepEqual(mesonFactions,['darken','merc','scorp','union']);
- assert.equal(darkenRocket?.kind,'scorp-rocket-tower');assert.equal(darkenRocket?.overrides?.color,'#a6522b');
+ assert.equal(darkenRocket?.kind,'darken-rocket-tower');assert.equal(darkenRocket?.overrides,undefined);
  assert.equal(darkenMeson?.name,'Darken Meson Guard Tower');assert.equal(darkenMeson?.overrides,undefined);
- assert.equal(mercRocket?.kind,'scorp-rocket-tower');assert.equal(mercRocket?.overrides?.color,'#727c8c');
+ assert.equal(labItems('structures','merc').filter(item=>item.name==='Merc Rocket Tower').length,1);
+ assert.equal(mercRocket?.kind,'merc-rocket-tower');assert.equal(mercRocket?.overrides,undefined);assert.equal(mercRocket&&resolveVehicle(mercRocket.kind).color,'#727c8c');
  assert.equal(labItems('vehicles','darken').some(item=>item.name==='Darken Rocket Tower'),false);
  assert.equal(labItems('structures','scorp').filter(item=>item.kind==='scorp-rocket-tower').length,1);
  assert.ok(labItems('weapons','merc').some(item=>item.weapon==='GAUS30'));
@@ -89,7 +90,8 @@ test('LAB announces a vehicle or building only when the selection changes, using
  assert.deepEqual(labMotion(labItems('structures','merc').find(item=>item.kind==='merc-meson-tower')),{turn:true,walk:false});
  assert.deepEqual(labMotion(labItems('structures','scorp').find(item=>item.kind==='scorp-popup-turret')),{turn:true,walk:false});
  assert.equal(labCallout(labItems('structures','darken').find(item=>item.name==='Darken Rocket Tower'))?.ja,'ダーケン軍 ロケットタワー');
- assert.equal(labCallout(labItems('structures','merc').find(item=>item.name==='Merc Rocket Tower'))?.ja,'マーグ軍 ロケットタワー');
+ assert.equal(labCallout(labItems('structures','merc').find(item=>item.name==='Merc Rocket Tower'))?.ja,'メルク軍 ロケットタワー');
+ assert.equal(labCallout(labItems('vehicles','merc').find(item=>item.kind==='merc-asv'))?.ja,'メルク軍 アーマードサポートビークル');
  assert.deepEqual(labMotion(labItems('structures','scorp').find(item=>item.building)),{turn:true,walk:false});
  for(const faction of LAB_FACTIONS)assert.deepEqual(labMotion(labItems('personnel',faction)[0]),{turn:true,walk:true});
  assert.deepEqual(labMotion(labItems('weapons','darken')[0]),{turn:false,walk:false});

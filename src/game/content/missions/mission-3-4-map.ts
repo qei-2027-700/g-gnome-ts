@@ -331,8 +331,12 @@ export const MAP_3_4_POINTS={
  mesonTower:map34PixelToWorld(164,201),
  // Open ground a few pixels east and south of the tower. Provisional; not a measured post.
  bridgeSentry:map34PixelToWorld(168,206),
- kylieArrival:map34PixelToWorld(234,344),
- sheridanArrival:map34PixelToWorld(250,344),
+ // Northeast of waypoint 2, on open ground. Provisional shift requested 2026-12-03, not a measured map mark.
+ kylieArrival:map34PixelToWorld(262,318),
+ sheridanArrival:map34PixelToWorld(274,318),
+ // Open ground beside waypoint 3. The numbered mark itself sits on a slope.
+ squadApproach:map34PixelToWorld(338,360),
+ sheridanApproach:map34PixelToWorld(340,360),
  shieldGenerator:map34PixelToWorld(337,377),
  mineControl:map34PixelToWorld(366,372),
  rocketTower:map34PixelToWorld(354,376),

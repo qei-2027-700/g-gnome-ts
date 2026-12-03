@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Simulation,makeUnit,distance,AI_TARGET_SETTLE,type Input} from './simulation.ts';
+import {Simulation,makeUnit,distance,targetName,AI_TARGET_SETTLE,type Input} from './simulation.ts';
 import {DEFAULT_MISSION,MISSIONS,type MissionDefinition} from '../content/missions/index.ts';
-import {VEHICLES} from '../content/vehicles.ts';
+import {UNION_ROCKET_WEAK_HOMING_SCALE,VEHICLES} from '../content/vehicles.ts';
 import {LASERS,INFANTRY_LASER_SITE,INFANTRY_WEAPONS} from '../content/weapons.ts';
 import {riverFrameAtZ,riverDistance,riverSamples,riverStripBoxes,terrainRivers} from '../content/missions/river.ts';
 import {allyRoute} from './ally-navigation.ts';
@@ -12,12 +12,15 @@ import {MISSION_4_4} from '../content/missions/mission-4-4.ts';
 import {MAP_4_4_LAVA,MAP_4_4_POINTS,MAP_4_4_SOURCE,map44PixelToWorld} from '../content/missions/mission-4-4-map.ts';
 import {MISSION_4_5} from '../content/missions/mission-4-5.ts';
 import {MAP_4_5_DECK_HEIGHT,MAP_4_5_POINTS,MAP_4_5_SOURCE,map45PixelToWorld} from '../content/missions/mission-4-5-map.ts';
+import {MISSION_4_6} from '../content/missions/mission-4-6.ts';
+import {MAP_4_6_POINTS,MAP_4_6_RIDGES,MAP_4_6_SOURCE,map46PixelToWorld} from '../content/missions/mission-4-6-map.ts';
 import {buildingContact,peakSegmentContact} from './battlefield.ts';
 import {projectMapImagePoint} from '../presentation/mission-map.ts';
 import {MISSION_1_5} from '../content/missions/mission-1-5.ts';
 import {MISSION_1_4} from '../content/missions/mission-1-4.ts';
 import {MAP_1_4_CLIFFS,MAP_1_4_OPENING_CLIFF,MAP_1_4_POINTS,MAP_1_4_SAMPLES,map14PixelToWorld} from '../content/missions/mission-1-4-map.ts';
 import {buildingClearance} from './parts.ts';
+import {RadioMenu} from '../communications.ts';
 import {MISSION_3_4} from '../content/missions/mission-3-4.ts';
 import {MAP_3_4_POINTS,map34PixelToWorld} from '../content/missions/mission-3-4-map.ts';
 import {MISSION_3_5} from '../content/missions/mission-3-5.ts';
@@ -27,6 +30,68 @@ import {MAP_3_2_POINTS,map32PixelToWorld} from '../content/missions/mission-3-2-
 import {MISSION_3_1} from '../content/missions/mission-3-1.ts';
 import {MAP_3_1_POINTS,MAP_3_1_SOURCE,map31PixelToWorld} from '../content/missions/mission-3-1-map.ts';
 const idle:Input={forward:false,back:false,left:false,right:false,boost:false,stop:false,fire1:false,fire2:false};
+test('4-6 traces the source map into a passable field and completes at the marked enemy',()=>{
+ const mission=MISSION_4_6,s=new Simulation('Easy',mission);
+ assert.deepEqual(MAP_4_6_SOURCE,{x:27,y:47,width:444,height:444,step:12,metersPerPixel:4});
+ assert.deepEqual(mission.player,map46PixelToWorld(235,182));
+ assert.ok(mission.player.z>MAP_4_6_POINTS.bridge.z,'the player starts north of the bridge at the yellow X');
+ assert.ok(MAP_4_6_POINTS.sheridanPlaza.z<mission.player.z&&MAP_4_6_POINTS.sheridanPlaza.z>MAP_4_6_POINTS.bridge.z,'Sheridan starts in the plaza before the bridge');
+ assert.deepEqual(mission.waypoints[0],{id:1,...map46PixelToWorld(235,182),radius:48});
+ assert.equal(s.mounted?.id,'player-hawk');assert.equal(s.mounted?.kind,'union-tactical');
+ assert.equal(s.mission.terrain.skyPalette,'amber');
+ assert.deepEqual(s.mission.friendlyFactions,[]);assert.equal(s.mission.companions,undefined);
+ const medium=new Simulation('Medium',mission),hard=new Simulation('Hard',mission);
+ assert.equal(medium.mounted?.kind,'union-tactical');assert.equal(hard.mounted?.kind,'union-sentry');
+ assert.ok(hard.units.length===2&&hard.units.every(u=>u.id==='player-hawk'||u.id==='sheridan-assault'));
+ assert.equal(hard.mounted?.id,'player-hawk');
+ assert.equal(s.units.find(u=>u.id==='sheridan-assault')?.iff,'4602');
+ s.cycleTarget();assert.equal(s.target?.id,'sheridan-assault');
+ assert.equal(targetName(s.target!), 'シェリダン');assert.equal(s.isHostile(s.target!),true);
+ hard.cycleTarget();assert.equal(hard.target?.id,'sheridan-assault');assert.equal(hard.isHostile(hard.target!),true);
+ assert.ok(MAP_4_6_RIDGES.length>60);
+ assert.ok(MAP_4_6_RIDGES.every(r=>r.surface==='slope'&&r.height===72));
+ const blocked=(p:{x:number;z:number})=>MAP_4_6_RIDGES.some(r=>Math.abs(p.x-r.x)<r.width/2&&Math.abs(p.z-r.z)<r.depth/2);
+ assert.ok(!blocked(MAP_4_6_POINTS.start)&&!blocked(MAP_4_6_POINTS.sheridanPlaza)&&!blocked(MAP_4_6_POINTS.bridgeApproach));
+ const key=(x:number,y:number)=>`${x},${y}`;
+ const start={x:Math.floor((235-27)/12),y:Math.floor((182-47)/12)};
+ const goal={x:Math.floor((166-27)/12),y:Math.floor((411-47)/12)};
+ const queue=[start],seen=new Set([key(start.x,start.y)]);
+ for(let i=0;i<queue.length;i++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+  const x=queue[i]!.x+dx,y=queue[i]!.y+dy,k=key(x,y);
+  if(x<0||y<0||x>=37||y>=37||seen.has(k))continue;
+  if(blocked(map46PixelToWorld(27+(x+.5)*12,47+(y+.5)*12)))continue;
+  seen.add(k);queue.push({x,y});
+ }
+ assert.ok(seen.has(key(goal.x,goal.y)),'the yellow X connects to the bridge approach');
+ s.eject('ground');
+ const ridge=MAP_4_6_RIDGES.find(r=>r.x-r.width/2-8>-mission.terrain.halfWidth&&!blocked({x:r.x-r.width/2-8,z:r.z}))!;
+ assert.ok(ridge);
+ s.human={x:ridge.x-ridge.width/2-8,z:ridge.z};
+ s.move(s.human,Math.PI/2,40);
+ assert.ok(s.human.x<ridge.x-ridge.width/2,'the visible slope stops foot travel at its ground edge');
+ const enemy=s.units.find(u=>u.id==='sheridan-assault')!;
+ assert.equal(s.status,'running');
+ s.damage(enemy,1e9);s.tick(1/60,idle);
+ const sheridan=s.soldiers.find(soldier=>soldier.sourceVehicle===enemy.id&&soldier.alive)!;
+ assert.ok(sheridan,'Sheridan ejects alive');
+ assert.equal(targetName(sheridan,[], 'ja',mission.personNames),'シェリダン');
+ assert.equal(s.status,'running','the HAWK alone is insufficient');
+ s.damageSoldier(sheridan,sheridan.health,{x:sheridan.x,y:1,z:sheridan.z});s.tick(1/60,idle);
+ assert.equal(s.status,'running','the completion delay starts after Sheridan dies');
+ assert.equal(s.objectiveStates[0]?.done,true);
+ for(let i=0;i<99;i++)s.tick(.05,idle);
+ assert.equal(s.status,'running');
+ s.tick(.05,idle);s.tick(.05,idle);
+ assert.equal(s.status,'won');
+ assert.equal(s.events.filter(event=>event.type==='win').length,1);
+ const active=new Simulation('Easy',mission),activeEnemy=active.units.find(u=>u.id==='sheridan-assault')!;
+ let slowest=0;
+ for(let i=0;i<20;i++){const at=performance.now();active.tick(1/60,idle);slowest=Math.max(slowest,performance.now()-at);}
+ active.mounted!.x=activeEnemy.x+45;active.mounted!.z=activeEnemy.z+45;
+ activeEnemy.alert=true;
+ for(let i=0;i<20;i++){const at=performance.now();active.tick(1/60,idle);slowest=Math.max(slowest,performance.now()-at);}
+ assert.ok(slowest<250,`dense ridge tick took ${slowest.toFixed(0)} ms`);
+});
 test('3-1 foot travel stays on the dark ground and stops on the pale bands',()=>{
  const mission=MISSION_3_1,s=new Simulation('Easy',mission),river=mission.terrain.river!,slopes=mission.terrain.cliffs!;
  assert.equal(s.mounted,null);
@@ -620,7 +685,7 @@ test('3-2 starts with Thane on the left in a Sentry and Kylie and Sheridan in se
  const assault=s.units.find(u=>u.id==='scorp-assault')!;
  assert.equal(assault.spec.ejectionSeat,true);
  assert.deepEqual(assault.spec.weapons,['zWASP','LRIP','VISOM','SREM']);
- assert.equal(assault.slotAmmo[0],1000);assert.equal(assault.slotAmmo[2],20);assert.equal(assault.slotAmmo[3],80);
+ assert.equal(assault.slotAmmo[0],2000);assert.equal(assault.slotAmmo[2],20);assert.equal(assault.slotAmmo[3],30);
  assert.ok(s.forceEject(assault,'destruction'),'Scorp Assault pilot can eject');
  assert.deepEqual(s.events.filter(e=>e.type==='mission-radio'),[]);
  s.events=[];s.tick(1/60,idle);
@@ -874,8 +939,21 @@ test('3-4 squad appears and accepts radio only upon waypoint 2 arrival',()=>{
  const kylie=s.units.find(u=>u.id==='kylie-td')!,sheridan=s.units.find(u=>u.id==='sheridan-asv')!;
  assert.equal(kylie.kind,'scorp-tactical');assert.equal(sheridan.kind,'scorp-asv');
  assert.equal(kylie.personId,'kylie');assert.equal(sheridan.personId,'sheridan');
+ assert.equal(kylie.iff,'4033');assert.equal(sheridan.iff,'4033');
+ assert.deepEqual({x:kylie.x,z:kylie.z},MAP_3_4_POINTS.kylieArrival);
+ assert.ok(kylie.x>MAP_3_4_POINTS.waypoint2.x&&kylie.z>MAP_3_4_POINTS.waypoint2.z);
+ assert.ok(sheridan.x>kylie.x&&sheridan.z===kylie.z);
+ assert.equal(kylie.order,null);assert.equal(sheridan.order,null);
  assert.equal(s.radioMembers.find(m=>m.personId==='kylie')?.available,true);
  assert.equal(s.radioMembers.find(m=>m.personId==='sheridan')?.available,true);
+ const chargeClearance=buildingClearance(sheridan)+.5;
+ const chargeBoxes=s.terrainObstacles.map(b=>({x:b.x,z:b.z,width:b.width+chargeClearance*2,depth:b.depth+chargeClearance*2}));
+ const charge=allyRoute(sheridan,MAP_3_4_POINTS.sheridanApproach,s.mission.terrain,[],chargeBoxes);
+ assert.ok(charge&&distance(charge.at(-1)!,MAP_3_4_POINTS.sheridanApproach)<1,'Sheridan has an open route to the waypoint 3 approach');
+ const spawn={x:sheridan.x,z:sheridan.z},step=charge.find(point=>distance(point,spawn)>8)??charge.at(-1)!;
+ for(let i=0;i<90;i++)s.tick(1/30,idle);
+ const moved={x:sheridan.x-spawn.x,z:sheridan.z-spawn.z};
+ assert.ok(Math.hypot(moved.x,moved.z)>2&&moved.x*(step.x-spawn.x)+moved.z*(step.z-spawn.z)>0,'Sheridan starts along the route toward the waypoint 3 base');
  assert.deepEqual(s.sendAllyOrder('kylie','follow').accepted,['kylie-td']);
  s.tick(1/60,idle);assert.equal(s.units.filter(u=>u.personId==='kylie'||u.personId==='sheridan').length,2);
  const hq=MAP_3_4_POINTS.waypoint3,near=map34PixelToWorld(338,360);
@@ -883,7 +961,7 @@ test('3-4 squad appears and accepts radio only upon waypoint 2 arrival',()=>{
  const boxes=s.terrainObstacles.map(b=>({x:b.x,z:b.z,width:b.width+clearance*2,depth:b.depth+clearance*2}));
  const valley=allyRoute(player,near,s.mission.terrain,[],boxes);
  assert.ok(valley&&Math.hypot(valley.at(-1)!.x-hq.x,valley.at(-1)!.z-hq.z)<=s.mission.waypoints[2]!.radius,'the traced valley reaches waypoint 3');
- assert.equal(kylie.order?.kind,'follow');assert.equal(sheridan.order?.kind,'follow');
+ assert.equal(kylie.order?.kind,'follow');assert.equal(sheridan.order,null);
  assert.equal(s.events.filter(e=>e.type==='mission-radio'&&e.text==='rendezvous').length,1);
  const mineControl=s.facilities.find(f=>f.id==='ur-alr-mine-control')!,rocket=s.units.find(u=>u.id==='base-rocket-tower')!;
  assert.equal(rocket.kind,'scorp-rocket-tower');assert.ok(rocket.z<MAP_3_4_POINTS.finalBase.z);
@@ -899,6 +977,46 @@ test('3-4 squad appears and accepts radio only upon waypoint 2 arrival',()=>{
  const live=new Simulation('Easy',MISSION_3_4),liveMine=live.mines.find(m=>m.id===mine.id)!;
  live.mounted!.x=liveMine.x;live.mounted!.z=liveMine.z;live.tick(1/60,idle);
  assert.equal(live.mounted?.alive??false,false,'an active mine destroys the vehicle');
+});
+test('3-4 copies the player IFF onto the waypoint 2 squad with F1 F1 and Sheridan radios once',()=>{
+ const s=new Simulation('Easy',MISSION_3_4),control=s.facilities.find(f=>f.id==='bridge-control')!;
+ control.pilot=false;s.eject('ground');s.human={x:control.x+control.width/2+1,z:control.z};
+ assert.equal(s.board(),true);
+ const own=s.units.find(u=>u.id==='player-td')!;
+ s.eject('ground');s.human={x:own.x+2,z:own.z+2};assert.ok(s.board());assert.equal(s.iff,'3317');
+ own.x=MAP_3_4_POINTS.waypoint2.x;own.z=MAP_3_4_POINTS.waypoint2.z;s.tick(1/60,idle);
+ const kylie=s.units.find(u=>u.id==='kylie-td')!,sheridan=s.units.find(u=>u.id==='sheridan-asv')!;
+ assert.equal(kylie.iff,'4033');assert.equal(sheridan.iff,'4033');
+ assert.equal(s.isHostile(kylie),true);assert.equal(s.isHostile(sheridan),true);
+ assert.equal(s.adoptsPlayerIff(kylie),true);
+ const joined=s.events.filter(e=>e.type==='mission-radio'&&e.text==='rendezvous');
+ assert.equal(joined.length,1);assert.equal(joined[0]!.radioId,'sheridan-got-cipher');
+ const cue=s.mission.radioTriggers?.find(item=>item.id==='sheridan-got-cipher');
+ assert.equal(cue?.speakerId,'sheridan');assert.equal(cue?.line.ja,'暗号を手に入れたぞ');
+ s.tick(1/60,idle);assert.equal(s.events.filter(e=>e.type==='mission-radio'&&e.radioId==='sheridan-got-cipher').length,1);
+ const hawkBefore=s.units.find(u=>u.id==='base-scoe-td-hawk-01')!;s.selected=hawkBefore.id;assert.equal(s.iffCommand('all'),false);
+ s.clearTarget();assert.equal(s.target,null);assert.equal(s.iffCommand('all'),true);
+ s.selectTarget();assert.ok(s.target&&'personId' in s.target&&(s.target.personId==='kylie'||s.target.personId==='sheridan'));s.clearTarget();
+ const menu=new RadioMenu();
+ const opened=menu.key('F1',s.mission.companions??[]);
+ assert.equal(opened?.kind,'select');assert.equal(opened&&'recipient' in opened?opened.recipient:null,'all');
+ const sent=menu.key('F1',s.mission.companions??[]);
+ assert.equal(sent?.kind,'send');assert.equal(sent&&sent.kind==='send'?sent.command:null,'attack');
+ const result=s.sendAllyOrder(sent&&sent.kind==='send'?sent.recipient:'all','attack');
+ assert.ok(result.accepted.includes('kylie-td')&&result.accepted.includes('sheridan-asv'));
+ assert.equal(kylie.iff,'3317');assert.equal(sheridan.iff,'3317');
+ assert.equal(s.isHostile(kylie),false);assert.equal(s.isHostile(sheridan),false);
+ assert.equal(kylie.order,null);assert.equal(sheridan.order,null);
+ assert.equal(s.events.some(e=>e.type==='ally-order'&&e.command==='use-my-iff'),true);
+ const spawn={x:sheridan.x,z:sheridan.z};
+ for(let i=0;i<90;i++)s.tick(1/30,idle);
+ assert.ok(Math.hypot(sheridan.x-spawn.x,sheridan.z-spawn.z)>2,'the headquarters route continues after USE MY IFF');
+ assert.equal(sheridan.order,null);assert.equal(kylie.order,null);
+ s.selected=kylie.id;assert.equal(s.adoptsPlayerIff(),false);assert.equal(s.sendAllyOrder('all','attack').error,'target');
+ assert.equal(kylie.order,null);
+ const hawk=s.units.find(u=>u.id==='base-scoe-td-hawk-01')!;s.selected=hawk.id;
+ const attack=s.sendAllyOrder('all','attack');
+ assert.ok(attack.accepted.includes('kylie-td'));assert.equal(kylie.order?.kind,'attack');assert.equal(kylie.order&&kylie.order.kind==='attack'?kylie.order.targetId:null,hawk.id);
 });
 test('3-4 equips LaserSite on the player TD only and one shot stops the launch elevator',()=>{
  const s=new Simulation('Easy',MISSION_3_4),player=s.mounted!;
@@ -1028,7 +1146,7 @@ function riverBank(path:readonly {x:number;z:number}[],x:number,z:number){
  return side;
 }
 const advance=(s:Simulation,n=60)=>{for(let i=0;i<n;i++)s.tick(1/60,idle);};
-function driveRoute(s:Simulation,points:readonly (readonly [number,number])[]){for(const [x,z] of points){for(let i=0;i<1500&&s.status==='running'&&Math.hypot(s.player.x-x,s.player.z-z)>8;i++){const unit=s.mounted;assert.ok(unit,'route vehicle remains occupied');unit.yaw=Math.atan2(x-unit.x,z-unit.z);unit.aim=unit.yaw;s.tick(.05,{...idle,forward:true});}assert.ok(s.status!=='running'||Math.hypot(s.player.x-x,s.player.z-z)<=8,`route blocked before ${x}, ${z}`);}}
+function driveRoute(s:Simulation,points:readonly (readonly [number,number])[]){for(const [x,z] of points){for(let i=0;i<1500&&s.status==='running'&&Math.hypot(s.player.x-x,s.player.z-z)>8;i++){const unit=s.mounted;assert.ok(unit,'route vehicle remains occupied');unit.yaw=Math.atan2(x-unit.x,z-unit.z);unit.aim=unit.yaw;s.tick(.05,{...idle,forward:true});}assert.ok(s.status!=='running'||Math.hypot(s.player.x-x,s.player.z-z)<=8,`route blocked before ${x}, ${z}; stopped at ${s.player.x}, ${s.player.z}`);}}
 test('1-5 starts in a Darken TD, requires generator destruction and bridge lowering, then waits for Kylie',()=>{
  const s=new Simulation('Easy',MISSION_1_5),player=s.mounted!,control=s.facilities.find(f=>f.id==='bridge-control')!,generator=s.facilities.find(f=>f.id==='shield-generator')!;
  assert.equal(player.kind,'darken-tactical');assert.equal(s.iff,'0024');assert.ok(s.raisedBridges.has('chambers-bridge'));
@@ -1061,7 +1179,8 @@ test('1-5 starts in a Darken TD, requires generator destruction and bridge lower
  assert.ok(riverDistance(river,control.x,control.z)>river.width/2,'control is outside the river');
  assert.equal(s.mission.terrain.skyPalette,'amber');
  assert.equal(s.mission.bgm?.start.trackId,'bgm-mission-1-1-sentry-combat');
- assert.equal(s.units.find(u=>u.id==='rocket-tower')?.spec.missileHomingScale?.UNKPA,0);
+ assert.equal(s.units.find(u=>u.id==='rocket-tower')?.kind,'darken-rocket-tower');
+ assert.equal(s.units.find(u=>u.id==='rocket-tower')?.spec.missileHomingScale?.CHUM,0);assert.deepEqual(s.units.find(u=>u.id==='rocket-tower')?.spec.weapons,['CHUM']);
  s.eject('ground');s.human={x:control.x-control.width/2-1,z:control.z};assert.equal(s.board(),false);
  s.damageFacility(generator,generator.health,{x:generator.x,y:1,z:generator.z});assert.ok(s.board());assert.equal(s.insideFacility?.id,'bridge-control');
  assert.ok(s.operateBridge());assert.equal(s.objectiveStates.find(o=>o.id==='lower-bridge')?.done,true);
@@ -1094,29 +1213,87 @@ test('1-5 ticks stay short while the rocket tower engages',()=>{
 test('1-5 rocket tower missiles keep their original course when the player moves',()=>{
  const s=new Simulation('Easy',MISSION_1_5),tower=s.units.find(u=>u.id==='rocket-tower')!,player=s.mounted!;
  for(const unit of s.units)if(unit!==player)unit.pilot=false;
- const missile=s.fireMissile(tower,'UNKPA',1,{x:player.x,y:player.spec.height*.6,z:player.z},player);
+ const missile=s.fireMissile(tower,'CHUM',1,{x:player.x,y:player.spec.height*.6,z:player.z},player);
  assert.equal(missile.homingScale,0);const velocity={vx:missile.vx,vy:missile.vy,vz:missile.vz};
  player.x+=80;s.tick(.05,idle);
  assert.ok(Math.abs(missile.vx-velocity.vx)<1e-9&&Math.abs(missile.vy-velocity.vy)<1e-9&&Math.abs(missile.vz-velocity.vz)<1e-9);
 });
-test('4-3 starts with Kylie and Thane mounted and the Darken Sentry waits about five seconds',()=>{
+test('4-3 starts in the north facing lava, with an immediate Darken Sentry threat',()=>{
  const s=new Simulation('Easy',MISSION_4_3),attacker=s.units.find(u=>u.id==='darken-opening-sentry')!;
  assert.equal(s.mounted?.kind,'union-tactical');assert.equal(s.units.find(u=>u.id==='kylie-asv')?.personId,'kylie');assert.equal(s.units.find(u=>u.id==='thane-sentry')?.personId,'thane');
+ assert.deepEqual({x:s.player.x,z:s.player.z},MAP_4_3_POINTS.start);
+ assert.ok(Math.abs(s.mounted!.yaw-MISSION_4_3.initialYaw!)<1e-8);
+ assert.ok(Math.hypot(attacker.x-s.player.x,attacker.z-s.player.z)<attacker.spec.ai.detection);
+ assert.equal(s.units.some(u=>u.id==='merc-tactical'||u.id==='merc-aip'||u.id==='darken-aip'),false);
+ assert.equal(s.units.some(u=>u.kind==='darken-sentry'&&!u.pilot),false);
  assert.equal(attacker.kind,'darken-sentry');assert.equal(s.mission.assaults?.find(a=>a.unitId===attacker.id)?.targetId,'union-player');
  const control=s.facilities.find(f=>f.id==='minefield-control')!;
  assert.equal(s.mission.minefields![0]!.controlFacilityId,control.id);
  assert.ok(s.mines.some(mine=>!mine.spent));
  s.damageFacility(control,control.health,{x:control.x,y:3,z:control.z});
  assert.equal(control.alive,false);assert.ok(s.mines.every(mine=>mine.spent));
- advance(s,240);assert.equal(attacker.alert,false);assert.equal(attacker.speed,0);
  advance(s,70);assert.equal(attacker.alert,true);
+ advance(s,110);assert.ok(s.events.some(event=>event.type==='shot'&&event.unit===attacker));
+ assert.equal(s.units.some(u=>u.id==='merc-tactical'||u.id==='merc-aip'||u.id==='darken-aip'),false);
 });
 test('4-3 image landmarks place the four bridges and waypoints on the same field scale',()=>{
- assert.equal(MAP_4_3_SOURCE.metersPerPixel,3);
+ assert.equal(MAP_4_3_SOURCE.metersPerPixel,6.75);
  const bridges=[['war-north-bridge',MAP_4_3_POINTS.northBridge],['war-east-bridge',MAP_4_3_POINTS.eastBridge],['war-west-bridge',MAP_4_3_POINTS.westBridge],['war-south-bridge',MAP_4_3_POINTS.southBridge]] as const;
  for(const [id,point] of bridges){const river=MISSION_4_3.terrain.rivers!.find(r=>r.bridgeId===id)!;assert.deepEqual({x:river.x,z:river.bridgeZ},point);assert.equal(riverDistance(river,point.x,point.z),0);}
  for(const [index,point] of [MAP_4_3_POINTS.waypoint1,MAP_4_3_POINTS.waypoint2,MAP_4_3_POINTS.waypoint3].entries())assert.deepEqual({x:MISSION_4_3.waypoints[index]!.x,z:MISSION_4_3.waypoints[index]!.z},point);
+ const north=MISSION_4_3.terrain.rivers!.find(r=>r.bridgeId==='war-north-bridge')!,south=MISSION_4_3.terrain.rivers!.find(r=>r.bridgeId==='war-south-bridge')!;
+ const east=MISSION_4_3.terrain.rivers!.find(r=>r.bridgeId==='war-east-bridge')!,west=MISSION_4_3.terrain.rivers!.find(r=>r.bridgeId==='war-west-bridge')!;
+ const samePoint=(a:{x:number;z:number},b:{x:number;z:number})=>Math.hypot(a.x-b.x,a.z-b.z)<1e-8;
+ assert.ok(north.path!.some(point=>east.path!.some(other=>samePoint(point,other))));
+ assert.ok(samePoint(north.path![6]!,west.path![0]!));
+ assert.ok(samePoint(west.path![6]!,south.path![0]!));
+ assert.ok(samePoint(east.path!.at(-1)!,south.path![8]!));
+ assert.ok(east.path!.every(point=>point.x<=map43PixelToWorld(340,230).x));
+ for(const [river,pixels] of [[north,[[273,109],[219,87]]],[south,[[218,382],[175,344]]]] as const)for(const [x,y] of pixels){const point=map43PixelToWorld(x,y);assert.ok(riverDistance(river,point.x,point.z)<river.width/2);}
+ assert.ok(riverDistance(north,MAP_4_3_POINTS.start.x,MAP_4_3_POINTS.start.z)>north.width/2);
+ assert.ok(riverDistance(south,MAP_4_3_POINTS.waypoint3.x,MAP_4_3_POINTS.waypoint3.z)>south.width/2);
  assert.ok(MISSION_4_3.terrain.halfWidth>Math.abs(MAP_4_3_POINTS.waypoint2.x));
+});
+test('4-3 white mountain areas in the north, east, west and south block ground travel',()=>{
+ const peaks=MISSION_4_3.terrain.peaks!;
+ for(const [region,x,y] of [['north',201,124],['east',383,262],['west',61,290],['south',261,411]] as const){
+  const center=map43PixelToWorld(x,y),peak=peaks.find(item=>item.x===center.x&&item.z===center.z);
+  assert.ok(peak,`${region} mountain is present`);
+  assert.ok(peakSegmentContact({x:center.x-peak.width,y:0,z:center.z},{x:center.x,y:0,z:center.z},peak)!==null,`${region} mountain blocks a ground route`);
+ }
+});
+test('4-3 raised lava bridges isolate the start, central island, WP1, WP2 and WP3',()=>{
+ const mission=MISSION_4_3,step=2,origin={x:24,y:42},columns=194,rows=196;
+ const labels=new Int16Array(columns*rows).fill(-1),index=(x:number,y:number)=>y*columns+x;
+ const blocked=(x:number,y:number)=>{
+  const point=map43PixelToWorld(origin.x+x*step,origin.y+y*step);
+  return mission.terrain.rivers!.some(river=>riverDistance(river,point.x,point.z)<=river.width/2)
+   ||mission.terrain.peaks!.some(peak=>((point.x-peak.x)/(peak.width/2))**2+((point.z-peak.z)/(peak.depth/2))**2<1);
+ };
+ let region=0;
+ for(let y=0;y<rows;y++)for(let x=0;x<columns;x++){
+  const first=index(x,y);if(labels[first]!==-1)continue;
+  if(blocked(x,y)){labels[first]=-2;continue;}
+  const queue=[first];labels[first]=region;
+  for(let head=0;head<queue.length;head++){
+   const current=queue[head]!,cx=current%columns,cy=Math.floor(current/columns);
+   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const nx=cx+dx,ny=cy+dy;if(nx<0||nx>=columns||ny<0||ny>=rows)continue;
+    const next=index(nx,ny);if(labels[next]!==-1)continue;
+    if(blocked(nx,ny)){labels[next]=-2;continue;}
+    labels[next]=region;queue.push(next);
+   }
+  }
+  region++;
+ }
+ const at=(x:number,y:number)=>labels[index(Math.round((x-origin.x)/step),Math.round((y-origin.y)/step))];
+ const landmarks=[[220,100],[220,180],[307,230],[68,250],[316,385]] as const;
+ const regions=landmarks.map(([x,y])=>at(x,y));
+ assert.ok(regions.every(id=>id>=0));assert.equal(new Set(regions).size,5);
+ const asv=mission.units.find(unit=>unit.id==='darken-asv')!;
+ assert.deepEqual({x:asv.x,z:asv.z},map43PixelToWorld(215,245));
+ assert.equal(at(215,245),regions[1]);
+ assert.equal(at(210,190),regions[1]);
 });
 test('4-3 Kylie can leave her Union ASV for the player to board',()=>{
  const s=new Simulation('Easy',MISSION_4_3),asv=s.units.find(u=>u.id==='kylie-asv')!;
@@ -1124,26 +1301,26 @@ test('4-3 Kylie can leave her Union ASV for the player to board',()=>{
  s.eject('ground');s.human={x:asv.x,z:asv.z+3};assert.ok(s.board());assert.equal(s.mounted,asv);assert.equal(s.mounted?.kind,'union-asv');
 });
 test('4-3 can cross WP1 and WP2, take each supply once, and finish at WP3',()=>{
- const def={...MISSION_4_3,units:MISSION_4_3.units.filter(u=>u.id==='union-player'||u.id==='union-support'),assaults:[]};
+ const def={...MISSION_4_3,units:MISSION_4_3.units.filter(u=>u.id==='union-player'||u.id==='union-support'),assaults:[],bridgeEncounter:undefined};
  const s=new Simulation('Easy',def),unit=s.mounted!;
  assert.equal(unit.kind,'union-tactical');assert.equal(unit.iff,'2620');
  unit.ammunition.TCROCK=1;unit.shield=10;
- s.raisedBridges.delete('war-north-bridge');
+ s.raisedBridges.clear();
  const route=(pixels:readonly (readonly [number,number])[])=>driveRoute(s,pixels.map(([x,y])=>{const point=map43PixelToWorld(x,y);return [point.x,point.z] as const;}));
- route([[210,132],[197,150],[180,169],[193,181],[236,177],[255,199],[273,229],[290,221],[307,213],[307,230]]);
+ route([[224,130],[205,141],[197,150],[189,159],[180,169],[193,181],[236,177],[255,199],[273,229],[290,221],[307,213],[307,230]]);
  assert.equal(unit.ammunition.TCROCK,10);
  route([[307,213],[290,221],[273,229],[255,199],[215,178],[180,180],[160,195],[145,223],[130,246],[133,265],[115,258],[97,251],[68,250]]);
  assert.equal(unit.shield,unit.spec.shield*2);
- route([[97,251],[115,258],[133,265],[130,246],[145,223],[160,195],[180,180],[215,178],[255,199],[273,229],[290,221],[307,213],[307,230],[335,255],[340,305],[340,350],[316,385]]);
+ route([[97,251],[115,258],[133,265],[130,246],[145,223],[160,195],[180,180],[205,180],[208,220],[220,240],[220,300],[222,312],[218,324],[200,320],[160,325],[160,370],[175,390],[215,390],[265,390],[316,385]]);
  assert.equal(s.status,'won');assert.deepEqual([...s.reachedWaypoints],[1,2,3]);assert.deepEqual([...s.usedSupplies],[1,2]);
  assert.equal(s.events.filter(e=>e.type==='supply').length,2);
  const direct=new Simulation('Easy',def);Object.assign(direct.mounted!,MAP_4_3_POINTS.waypoint3);direct.tick(.01,idle);assert.equal(direct.status,'won');assert.deepEqual([...direct.usedSupplies],[]);
 });
 test('4-3 route remains traversable after the north bridge is lowered',()=>{
- const def={...MISSION_4_3,units:MISSION_4_3.units.filter(u=>['union-player','union-support','kylie-asv','thane-sentry'].includes(u.id)),assaults:[],minefields:[]};
+ const def={...MISSION_4_3,units:MISSION_4_3.units.filter(u=>['union-player','union-support','kylie-asv','thane-sentry'].includes(u.id)),assaults:[],bridgeEncounter:undefined,minefields:[]};
  const s=new Simulation('Easy',def);assert.equal(s.callAirSupport(),false);
- s.raisedBridges.delete('war-north-bridge');
- const pixels:[[number,number],...[number,number][]]=[[210,132],[197,150],[180,169],[193,181],[236,177],[255,199],[273,229],[290,221],[307,213],[307,230],[307,213],[290,221],[273,229],[255,199],[215,178],[180,180],[160,195],[145,223],[130,246],[133,265],[115,258],[97,251],[68,250],[97,251],[115,258],[133,265],[130,246],[145,223],[160,195],[180,180],[215,178],[255,199],[273,229],[290,221],[307,213],[307,230],[335,255],[340,305],[340,350],[316,385]];
+ s.raisedBridges.clear();
+ const pixels:[[number,number],...[number,number][]]=[[224,130],[205,141],[197,150],[189,159],[180,169],[193,181],[236,177],[255,199],[273,229],[290,221],[307,213],[307,230],[307,213],[290,221],[273,229],[255,199],[215,178],[180,180],[160,195],[145,223],[130,246],[133,265],[115,258],[97,251],[68,250],[97,251],[115,258],[133,265],[130,246],[145,223],[160,195],[180,180],[205,180],[208,220],[220,240],[220,300],[222,312],[218,324],[200,320],[160,325],[160,370],[175,390],[215,390],[265,390],[316,385]];
  driveRoute(s,pixels.map(([x,y])=>{const point=map43PixelToWorld(x,y);return [point.x,point.z] as const;}));
  assert.equal(s.status,'won');assert.deepEqual([...s.reachedWaypoints],[1,2,3]);
 });
@@ -1176,20 +1353,51 @@ test('4-3 music bridge cue stays off until the player clears the north bridge, i
 });
 test('4-3 north bridge starts raised, lowers at its control, and the adjacent lava blocks vehicles',()=>{
  const def={...MISSION_4_3,units:MISSION_4_3.units.filter(u=>u.id==='union-player'),assaults:[],garrison:[]};
- const cross=new Simulation('Easy',def);cross.mounted!.x=-50;cross.mounted!.z=700;cross.mounted!.yaw=Math.PI;
- const blocked=new Simulation('Easy',def);blocked.mounted!.x=0;blocked.mounted!.z=700;blocked.mounted!.yaw=Math.PI;
+ const cross=new Simulation('Easy',def);Object.assign(cross.mounted!,map43PixelToWorld(205,141));cross.mounted!.yaw=Math.atan2(-8,-9);
+ const blocked=new Simulation('Easy',def);Object.assign(blocked.mounted!,map43PixelToWorld(205,141));blocked.mounted!.yaw=Math.atan2(-8,-9);
  assert.ok(cross.raisedBridges.has('war-north-bridge'));
- cross.eject('ground');const control=cross.facilities.find(f=>f.id==='north-bridge-control')!;cross.human={x:control.x-control.width/2-1,z:control.z};assert.ok(cross.board());assert.equal(cross.insideFacility,control);assert.ok(cross.operateBridge());assert.ok(!cross.raisedBridges.has('war-north-bridge'));cross.eject('ground');cross.human={x:-50,z:700};assert.ok(cross.board());
- for(let i=0;i<130;i++){cross.tick(.05,{...idle,forward:true});blocked.tick(.05,{...idle,forward:true});}
- assert.ok(cross.player.z<620);assert.ok(blocked.player.z>650);assert.equal(def.terrain.rivers?.length,4);assert.ok(def.terrain.rivers?.every(r=>r.surface==='lava'));
+ cross.eject('ground');const control=cross.facilities.find(f=>f.id==='north-bridge-control')!;cross.human={x:control.x-control.width/2-1,z:control.z};assert.ok(cross.board());assert.equal(cross.insideFacility,control);assert.ok(cross.operateBridge());assert.ok(!cross.raisedBridges.has('war-north-bridge'));cross.eject('ground');cross.human=map43PixelToWorld(205,141);assert.ok(cross.board());
+ for(let i=0;i<195;i++){cross.tick(.05,{...idle,forward:true});blocked.tick(.05,{...idle,forward:true});}
+ assert.ok(cross.player.z<map43PixelToWorld(197,155).z);assert.ok(blocked.player.z>map43PixelToWorld(197,150).z);assert.equal(def.terrain.rivers?.length,4);assert.ok(def.terrain.rivers?.every(r=>r.surface==='lava'));
 });
-test('4-3 Merc and Darken shoot each other and the player can change vehicles',()=>{
- const s=new Simulation('Easy',MISSION_4_3),merc=s.units.find(u=>u.id==='merc-tactical')!,darken=s.units.find(u=>u.id==='darken-aip')!;
- s.units.find(u=>u.id==='darken-opening-sentry')!.alive=false;
- let mercShots=0,darkenShots=0,hits=0;for(let i=0;i<400&&s.status==='running';i++){s.tick(.05,idle);mercShots+=s.events.filter(e=>e.type==='shot'&&e.unit===merc).length;darkenShots+=s.events.filter(e=>e.type==='shot'&&e.unit===darken).length;hits+=s.events.filter(e=>e.type==='hit'&&!!e.unit&&(e.unit.spec.faction==='merc'||e.unit.spec.faction==='darken')).length;s.events=[];}
- assert.ok(mercShots>0&&darkenShots>0&&hits>0);
- const derelict=s.units.find(u=>u.id==='depot-unoccupied')!;s.eject('ground');s.human={x:derelict.x,z:derelict.z+3};assert.ok(s.board());
- assert.equal(s.mounted,derelict);assert.equal(s.mounted.iff,s.iff);
+test('4-3 all four bridges start raised and each control lowers only its own bridge',()=>{
+ const ids=['war-north-bridge','war-east-bridge','war-west-bridge','war-south-bridge'];
+ for(const id of ids){
+  const def={...MISSION_4_3,units:MISSION_4_3.units.filter(unit=>unit.id==='union-player'),assaults:[]};
+  const s=new Simulation('Easy',def);assert.deepEqual(new Set(s.raisedBridges),new Set(ids));
+  const control=s.facilities.find(f=>f.bridgeId===id)!;assert.ok(control,id);
+  s.eject('ground');s.human={x:control.x-control.width/2-1,z:control.z};assert.ok(s.board());assert.equal(s.insideFacility,control);assert.ok(s.operateBridge());
+  assert.equal(s.raisedBridges.has(id),false);assert.equal(s.raisedBridges.size,3);
+ }
+});
+test('4-3 bridge encounter ignores lowering alone and a detour around the bridge',()=>{
+ const def={...MISSION_4_3,units:MISSION_4_3.units.filter(unit=>unit.id==='union-player'),assaults:[]};
+ const river=def.terrain.rivers!.find(r=>r.bridgeId==='war-north-bridge')!,frame=riverFrameAtZ(river,river.bridgeZ);
+ const normal={x:frame.tz,z:-frame.tx},spawn=Math.sign((def.player.x-frame.x)*normal.x+(def.player.z-frame.z)*normal.z);
+ const far={x:frame.x-normal.x*spawn*(river.width/2+20),z:frame.z-normal.z*spawn*(river.width/2+20)};
+ const s=new Simulation('Easy',def);s.raisedBridges.delete(river.bridgeId);s.tick(.05,idle);
+ assert.equal(s.units.some(unit=>unit.id==='merc-tactical'),false);
+ Object.assign(s.mounted!,far);s.tick(.05,idle);assert.equal(s.units.some(unit=>unit.id==='merc-tactical'),false);
+ Object.assign(s.mounted!,{x:frame.x,z:frame.z});s.tick(.05,idle);
+ Object.assign(s.mounted!,{x:far.x+frame.tx*80,z:far.z+frame.tz*80});s.tick(.05,idle);
+ Object.assign(s.mounted!,far);s.tick(.05,idle);assert.equal(s.units.some(unit=>unit.id==='merc-tactical'),false);
+});
+test('4-3 Merc TD, Merc AIP and Darken AIP appear and fight only after crossing the north bridge',()=>{
+ const def={...MISSION_4_3,units:MISSION_4_3.units.filter(unit=>unit.id==='union-player'),assaults:MISSION_4_3.assaults?.filter(assault=>assault.unitId!=='darken-opening-sentry')};
+ const s=new Simulation('Easy',def);
+ advance(s,120);assert.equal(s.units.some(u=>u.id==='merc-tactical'||u.id==='merc-aip'||u.id==='darken-aip'),false);
+ const control=s.facilities.find(f=>f.id==='north-bridge-control')!;
+ s.eject('ground');s.human={x:control.x-control.width/2-1,z:control.z};assert.ok(s.board());assert.ok(s.operateBridge());s.eject('ground');s.human={x:MAP_4_3_POINTS.start.x,z:MAP_4_3_POINTS.start.z+3};assert.ok(s.board());
+ assert.equal(s.units.some(u=>u.id==='merc-tactical'||u.id==='merc-aip'||u.id==='darken-aip'),false);
+ const route=(pixels:readonly (readonly [number,number])[])=>driveRoute(s,pixels.map(([x,y])=>{const point=map43PixelToWorld(x,y);return [point.x,point.z] as const;}));
+ route([[224,130],[205,141],[197,150]]);assert.equal(s.units.some(u=>u.id==='merc-tactical'||u.id==='merc-aip'||u.id==='darken-aip'),false);
+ route([[189,159],[180,169]]);
+ const merc=s.units.find(u=>u.id==='merc-tactical')!,mercAip=s.units.find(u=>u.id==='merc-aip')!,darken=s.units.find(u=>u.id==='darken-aip')!;assert.ok(merc&&mercAip&&darken);
+ const mercAipSpawn=MISSION_4_3.bridgeEncounter!.units.find(unit=>unit.id==='merc-aip')!;
+ assert.deepEqual({x:mercAipSpawn.x,z:mercAipSpawn.z},map43PixelToWorld(210,190));
+ let mercShots=0,mercAipShots=0,darkenShots=0,hits=0;for(let i=0;i<400&&s.status==='running';i++){s.tick(.05,idle);mercShots+=s.events.filter(e=>e.type==='shot'&&e.unit===merc).length;mercAipShots+=s.events.filter(e=>e.type==='shot'&&e.unit===mercAip).length;darkenShots+=s.events.filter(e=>e.type==='shot'&&e.unit===darken).length;hits+=s.events.filter(e=>e.type==='hit'&&!!e.unit&&(e.unit.spec.faction==='merc'||e.unit.spec.faction==='darken')).length;s.events=[];}
+ assert.ok(mercShots>0&&mercAipShots>0&&darkenShots>0&&hits>0,`shots: Merc TD=${mercShots}, Merc AIP=${mercAipShots}, Darken AIP=${darkenShots}, hits=${hits}`);
+ assert.equal(s.units.filter(u=>u.id==='merc-tactical'||u.id==='merc-aip'||u.id==='darken-aip').length,3);
 });
 function segmentsCross(a:{x:number;z:number},b:{x:number;z:number},c:{x:number;z:number},d:{x:number;z:number}){
  const cross=(p:{x:number;z:number},q:{x:number;z:number},r:{x:number;z:number})=>(q.x-p.x)*(r.z-p.z)-(q.z-p.z)*(r.x-p.x);
@@ -1308,7 +1516,7 @@ test('4-4 labeled units and facilities follow the placement diagram',()=>{
  at('rocket-tower-1',[275,323]);
  at('rocket-tower-2',[533,316]);
  const unionRocket=new Simulation('Easy',MISSION_4_4).units.find(unit=>unit.id==='rocket-tower-1')!;
- assert.equal(unionRocket.kind,'union-rocket-tower');assert.deepEqual(unionRocket.spec.weapons,['TCROCK','TCROCK']);assert.deepEqual(unionRocket.slotAmmo,[60,60]);assert.equal(unionRocket.spec.missileHomingScale?.TCROCK,0);
+ assert.equal(unionRocket.kind,'union-rocket-tower');assert.deepEqual(unionRocket.spec.weapons,['TCROCK','TCROCK']);assert.deepEqual(unionRocket.slotAmmo,[60,60]);assert.equal(unionRocket.spec.missileHomingScale?.TCROCK,undefined);assert.equal(unionRocket.spec.missileSlotHomingScale?.[1],UNION_ROCKET_WEAK_HOMING_SCALE);
  at('enemy-tactical-2',[407,345]);
  at('enemy-tactical-3',[416,352]);
  at('enemy-tactical-4',[420,358]);
@@ -1470,7 +1678,7 @@ test('4-5 starts on the eastern passage facing west and keeps the route west of 
   assert.equal(rocket.kind,'union-rocket-tower');
   assert.deepEqual(at(id).spec.weapons,['TCROCK','TCROCK']);
   assert.deepEqual(at(id).slotAmmo,[60,60]);
-  assert.equal(at(id).spec.missileHomingScale?.TCROCK,1.2);
+  assert.equal(at(id).spec.missileHomingScale?.TCROCK,undefined);assert.equal(at(id).spec.missileSlotHomingScale?.[0],undefined);assert.equal(at(id).spec.missileSlotHomingScale?.[1],UNION_ROCKET_WEAK_HOMING_SCALE);
   assert.ok(Math.hypot(rocket.x-basin.x,rocket.z-basin.z)<startGap,id);
   assert.ok(Math.hypot(rocket.x-spawn('player-assault').x,rocket.z-spawn('player-assault').z)>240,id);
  }
@@ -1576,7 +1784,7 @@ test('4-5 central basin is a walkable deck and the rocket towers stand on it',()
  assert.ok(player.shield<shield,'a stopped assault is hit from the deck');
  assert.ok(tower.shield<towerShield,'the assault can hit the tower');
  assert.equal(tower.hoverHeight,MAP_4_5_DECK_HEIGHT);
- assert.equal(tower.spec.missileHomingScale?.TCROCK,1.2);
+ assert.equal(tower.spec.missileSlotHomingScale?.[1],UNION_ROCKET_WEAK_HOMING_SCALE);
 });
 test('4-5 marking or destroying the laboratory wins, and Keeley dying first loses',()=>{
  const paintAt=(sim:Simulation)=>{
@@ -1800,7 +2008,7 @@ test('direct infantry fire reduces facility integrity and destroys the building 
  const def=mission();def.units=[];def.assignedUnitId=undefined;def.startMountedUnitId=undefined;def.player={x:40,z:0};def.base={name:'facility-damage',x:40,z:30,width:20,depth:20,buildings:[{id:'target-building',kind:'command',x:40,z:30,width:20,depth:20,height:10,health:14}]};def.objectives=[];
  const s=new Simulation('Easy',def),facility=s.facilities[0]!;s.humanYaw=0;s.pitch=Math.atan2(4-s.eyeHeight,30);s.fire(1);
  assert.equal(facility.health,14);assert.equal(facility.alive,true);assert.ok(!s.events.some(e=>e.type==='facility-hit'&&e.facility===facility));
- advance(s,60);assert.equal(facility.health,14-INFANTRY_WEAPONS.PRIF44.damage);assert.ok(s.events.some(e=>e.type==='facility-hit'&&e.facility===facility));s.selected=facility.id;assert.equal(s.targetState?.armor,.5);
+ advance(s,60);assert.equal(facility.health,14-INFANTRY_WEAPONS.PRIF44.structureDamage);assert.ok(s.events.some(e=>e.type==='facility-hit'&&e.facility===facility));s.selected=facility.id;assert.equal(s.targetState?.armor,.5);
  s.events=[];s.fire(1);assert.equal(facility.health,7);advance(s,60);
  assert.equal(facility.health,0);assert.equal(facility.alive,false);assert.equal(s.events.filter(e=>e.type==='destroy'&&e.facility===facility).length,1);
 });
@@ -1816,6 +2024,69 @@ test('2-2 starts in the Union TD with Kylie and completes on Latlon destruction'
  s.damageFacility(comm,comm.health,{x:comm.x,y:2,z:comm.z});
  s.tick(1/60,idle);
  assert.equal(s.status,'won');
+});
+test('4-6 Sheridan lowers the bridge, crosses slowly, then causes defeat even while the player is on foot',()=>{
+ const s=new Simulation('Easy',MISSION_4_6),enemy=s.units.find(unit=>unit.id==='sheridan-assault')!;
+ assert.equal(enemy.spec.speed,30);
+ assert.equal(s.raisedBridges.has('sheridan-bridge'),true);
+ assert.equal(s.facilities.some(f=>f.facilityType==='bridge-control'),false);
+ enemy.x=MAP_4_6_POINTS.bridgeApproach.x;enemy.z=MAP_4_6_POINTS.bridgeApproach.z;
+ s.tick(.05,idle);
+ assert.equal(s.raisedBridges.has('sheridan-bridge'),false);
+ s.eject('ground');assert.equal(s.mounted,null);
+ enemy.x=MAP_4_6_POINTS.bridgeExit.x;enemy.z=MAP_4_6_POINTS.bridgeExit.z;
+ s.tick(.05,idle);
+ assert.equal(s.raisedBridges.has('sheridan-bridge'),true);
+ assert.equal(s.status,'running');
+ s.damage(enemy,1e9);s.tick(.05,idle);
+ assert.equal(s.status,'running','crossing has already committed the mission to failure');
+ for(let i=0;i<58;i++)s.tick(.05,idle);
+ assert.equal(s.status,'running');
+ s.tick(.05,idle);s.tick(.05,idle);
+ assert.equal(s.status,'lost');
+ assert.equal(s.lossReason,'bridge-escaped');
+ assert.equal(s.events.filter(event=>event.type==='lose').length,1);
+});
+test('4-6 Sheridan waits at the plaza, then follows the route across the bridge when the player arrives',()=>{
+ const s=new Simulation('Easy',MISSION_4_6),enemy=s.units.find(unit=>unit.id==='sheridan-assault')!;
+ const initial={x:enemy.x,z:enemy.z};
+ for(let i=0;i<200;i++)s.tick(.05,idle);
+ assert.ok(Math.hypot(enemy.x-initial.x,enemy.z-initial.z)<1,'Sheridan waits for the meeting');
+ assert.equal(s.raisedBridges.has('sheridan-bridge'),true);
+ s.mounted!.x=enemy.x-150;s.mounted!.z=enemy.z;
+ let lowered=false,raisedAgain=false;
+ for(let i=0;i<3400&&s.status==='running';i++){
+  s.tick(.05,idle);
+  lowered||=!s.raisedBridges.has('sheridan-bridge');
+  raisedAgain||=lowered&&s.raisedBridges.has('sheridan-bridge');
+ }
+ assert.equal(lowered,true);
+ assert.equal(raisedAgain,true);
+ assert.equal(s.status,'lost');
+ assert.ok(enemy.z<MAP_4_6_POINTS.bridge.z,'Sheridan has crossed to the south side');
+ assert.equal(s.events.some(event=>event.type==='shot'&&event.unit===enemy),false,'Sheridan never shoots first');
+});
+test('4-6 Sheridan retaliates and starts combat music only after a player hit',()=>{
+ const s=new Simulation('Easy',MISSION_4_6),enemy=s.units.find(unit=>unit.id==='sheridan-assault')!;
+ s.mission.terrain.cliffs=[];
+ s.mounted!.x=enemy.x+20;s.mounted!.z=enemy.z-90;
+ for(let i=0;i<30;i++)s.tick(.05,idle);
+ assert.equal(s.events.some(event=>event.type==='shot'&&event.unit===enemy),false);
+ assert.equal(s.events.some(event=>event.type==='enemy-engaged'),false);
+ s.damage(enemy,1,'hull',undefined,s.mounted);
+ assert.equal(s.events.filter(event=>event.type==='enemy-engaged'&&event.unit===enemy).length,1);
+ const before={x:enemy.x,z:enemy.z};
+ for(let i=0;i<60;i++)s.tick(.05,idle);
+ assert.equal(s.events.filter(event=>event.type==='enemy-engaged').length,1);
+ assert.equal(s.events.some(event=>event.type==='shot'&&event.unit===enemy),true,'Sheridan fires back after the hit');
+ assert.ok(Math.hypot(enemy.x-before.x,enemy.z-before.z)>0,'combat does not stop the bridge approach');
+});
+test('4-6 bridge lowers when the player approaches without Sheridan',()=>{
+ const s=new Simulation('Easy',MISSION_4_6),enemy=s.units.find(unit=>unit.id==='sheridan-assault')!;
+ enemy.pilot=false;s.mounted!.x=MAP_4_6_POINTS.bridge.x;s.mounted!.z=MAP_4_6_POINTS.bridge.z+55;
+ s.tick(.05,idle);
+ assert.equal(s.raisedBridges.has('sheridan-bridge'),false);
+ assert.equal(s.events.filter(event=>event.type==='bridge-raised'&&event.text==='lowered').length,1);
 });
 test('2-2 western sentry activates the bridge reinforcement, raising the bridge halts it',async()=>{
  const {MISSION_2_2}=await import('../content/missions/mission-2-2.ts');
@@ -2293,7 +2564,7 @@ test('1-4 traces the bright ridges and places the Latlon west of center',()=>{
  assert.equal(s.units.find(u=>u.id==='base-meson')!.kind,'darken-meson-tower');
  assert.equal(mission.units.find(u=>u.id==='base-meson')!.powerSourceId,'darken-power');
  const rocket=s.units.find(u=>u.id==='shield-rocket')!,guard=s.units.find(u=>u.id==='shield-sentry')!;
- assert.equal(rocket.kind,'scorp-rocket-tower');assert.equal(rocket.spec.faction,'darken');assert.equal(rocket.iff,'6707');
+ assert.equal(rocket.kind,'darken-rocket-tower');assert.equal(rocket.spec.faction,'darken');assert.equal(rocket.iff,'6707');
  assert.ok(Math.hypot(rocket.x-shield.x,rocket.z-shield.z)<100&&Math.hypot(guard.x-shield.x,guard.z-shield.z)<100);
  assert.equal(insideCliff(latlon),false);assert.equal(insideCliff(shield),false);assert.equal(insideCliff(power),false);
  const pad=buildingClearance(player)*2,boxes=mission.terrain.cliffs!.map(cliff=>({x:cliff.x,z:cliff.z,width:cliff.width+pad,depth:cliff.depth+pad}));

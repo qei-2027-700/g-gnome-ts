@@ -1,4 +1,4 @@
-export type AllyCommand='attack'|'follow'|'hold'|'board'|'disembark';
+export type AllyCommand='attack'|'follow'|'hold'|'board'|'disembark'|'use-my-iff';
 export type AllyOrder={kind:'attack';targetId:string}|{kind:'follow';targetId?:string};
 export type RadioRecipient='all'|string;
 export type RadioFailure='missing'|'dead'|'busy'|'unoccupied'|'player'|'faction'|'range'|'blocked'|'iff'|'occupied'|'reserved'|'full';

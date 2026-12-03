@@ -1,7 +1,7 @@
 import type {VehicleKind} from '../content/vehicles.ts';
 import {freshParts,type PartState,type BodyPart} from '../simulation/parts.ts';
 import {partColor} from './part-color.ts';
-export function hologramSvg(kind:VehicleKind,parts:PartState=freshParts(),crewName=''):string {
+export function hologramSvg(kind:VehicleKind,parts:PartState=freshParts(),crewName='',crewColor='#baff9e'):string {
  const heavy=kind.endsWith('-tactical'),merc=kind==='merc-sentry'||kind==='scorp-sentry';
  const paths:Record<BodyPart,string>={
   hull:heavy?'M54 48h52v10H54z M63 58h34v12H63z M48 65h64v8H48z':merc?'M53 45h54v19l-14 8H67l-14-8z M70 49h20v14H70z':'M55 44l10-7h30l10 7-8 24H63z M68 65l12 10 12-10',
@@ -63,6 +63,13 @@ export function hologramSvg(kind:VehicleKind,parts:PartState=freshParts(),crewNa
  leftLeg:'M19 40h21v57H19z M24 45v47 M34 45v47 M19 54h21 M19 67h21 M19 80h21',
  rightLeg:'M120 40h21v57h-21z M125 45v47 M135 45v47 M120 54h21 M120 67h21 M120 80h21'
  });
+ if(kind==='darken-asv')Object.assign(paths,{
+  hull:'M64 16h32l20 34H44z M66 52h28v22H66z',
+  cockpit:'M76 12h14v6H76z',
+  leftWeapon:'M76 38h4v7H76z',rightWeapon:'M84 38h4v7H84z',
+  leftLeg:'M14 34h22v64H14z M18 42v50 M30 42v50 M14 50h22 M14 66h22 M14 82h22',
+  rightLeg:'M124 34h22v64h-22z M128 42v50 M140 42v50 M124 50h22 M124 66h22 M124 82h22'
+ });
  if(kind==='scorp-asv')Object.assign(paths,{
  hull:'M39 45l22-17h38l22 17-9 10H48z M55 40h50l-8 13H63z',
  cockpit:'M65 22h30l8 12H57z M70 14h20l8 8H62z',
@@ -99,10 +106,11 @@ export function hologramSvg(kind:VehicleKind,parts:PartState=freshParts(),crewNa
   leftLeg:'M54 61L39 48 25 53 16 97 M51 64L36 61 25 70 21 101 M57 68L42 74 37 85 34 105',
   rightLeg:'M106 61l15-13 14 5 9 44 M109 64l15-3 11 9 4 31 M103 68l15 6 5 11 3 20'
  });
- if(kind==='merc-meson-tower'||kind==='darken-meson-tower')Object.assign(paths,{hull:'M68 59h24l11 43H57Z M75 74h10v8H75Z M69 88h7v10h-7Z',cockpit:'M39 23h82l-8 23-22 16H69L47 46Z M39 23h82v5H39Z M60 19l9-9h22l9 9Z M51 32h58 M59 48h42',leftWeapon:'M74 9h12v25H74Z M76 7h8v5H76Z',rightWeapon:'',leftLeg:'M55 101h50v4H55Z',rightLeg:''});
- if(kind==='scorp-meson-tower')Object.assign(paths,{hull:'M55 38H105L96 100H64Z M65 43V89M95 43V89',cockpit:'M28 25H132V38H28Z M32 20H128V25H32Z',leftWeapon:'M76 3H84V34H76Z M74 8H86V13H74Z',rightWeapon:'',leftLeg:'M62 61L34 101H47L70 67Z',rightLeg:'M90 67L113 101H126L98 61Z'});
- if(kind==='scorp-popup-turret')Object.assign(paths,{hull:'M34 81H126V102H34Z M45 78H115V83H45Z',cockpit:'M47 54H113V80H47Z M51 50H109V56H51Z',leftWeapon:'M77 29H83V57H77Z M75 26H85V33H75Z',rightWeapon:'',leftLeg:'',rightLeg:''});
- if(kind==='scorp-rocket-tower')Object.assign(paths,{
+ if(kind==='merc-meson-tower'||kind==='darken-meson-tower')Object.assign(paths,{hull:'M68 59h24l11 43H57Z M75 74h10v8H75Z M69 88h7v10h-7Z',cockpit:'M39 23h82l-8 23-22 16H69L47 46Z M39 23h82v5H39Z M60 19l9-9h22l9 9Z M51 32h58 M59 48h42',leftWeapon:'M77 8h6v18H77z',rightWeapon:'',leftLeg:'M55 101h50v4H55Z',rightLeg:''});
+ if(kind==='scorp-meson-tower')Object.assign(paths,{hull:'M55 38H105L96 100H64Z M65 43V89M95 43V89',cockpit:'M28 25H132V38H28Z M32 20H128V25H32Z',leftWeapon:'M78 2h4v30H78z',rightWeapon:'',leftLeg:'M62 61L34 101H47L70 67Z',rightLeg:'M90 67L113 101H126L98 61Z'});
+ if(kind.endsWith('-popup-turret')||kind.endsWith('-sweep-turret'))Object.assign(paths,{hull:'M34 81H126V102H34Z M45 78H115V83H45Z',cockpit:'M47 54H113V80H47Z M51 50H109V56H51Z',leftWeapon:'M77 29H83V57H77Z M75 26H85V33H75Z',rightWeapon:'',leftLeg:'',rightLeg:''});
+ if(kind.endsWith('-sweep-turret'))Object.assign(paths,{leftWeapon:'M70 29H76V57H70Z M68 26H78V33H68Z',rightWeapon:'M84 29H90V57H84Z M82 26H92V33H82Z'});
+ if(kind==='scorp-rocket-tower'||kind==='merc-rocket-tower')Object.assign(paths,{
   hull:'M64 29h32l-5 59H69z M70 34h20l-2 42H72z M68 47h24 M70 60h20 M72 73h16 M74 85h12',
   cockpit:'M45 15h70l11 10-7 9H41l-7-9z M52 12h56l-3-6H55z M41 23h78 M49 29h62 M61 15v12 M80 14v14 M99 15v12',
   leftWeapon:'M45 30h20l-3 38-13 6-9-8z M49 37h12l-2 20H47z M43 45h19 M43 55h18',
@@ -119,18 +127,53 @@ export function hologramSvg(kind:VehicleKind,parts:PartState=freshParts(),crewNa
  if(kind==='union-meson-tower')Object.assign(paths,{
   hull:'M56 102L60 45H100L104 102Z M66 78H94 M72 102V82H88V102 M70 62h20v8H70z',
   cockpit:'M46 20H114L119 48H41Z M51 17H109 M60 30H100 M64 38h8m8 0h8m8 0h8',
-  leftWeapon:'M72 4h16v14H72z M76 1h8v5H76z',rightWeapon:'',
+  leftWeapon:'M73 5h14v11H73z',rightWeapon:'',
   leftLeg:'',rightLeg:''
  });
- const labelY=kind==='scorp-asv'?27:kind.endsWith('-asv')?35:kind==='scorp-rocket-tower'?30:heavy?33:merc?29:50;
+ if(kind==='darken-rocket-tower')Object.assign(paths,{
+  hull:'M32 104L62 56L54 40H74L66 30H98L108 40H116L98 56L128 104Z M73 34h4v20h-4z',
+  cockpit:'M70 28L80 6L96 28Z',
+  leftWeapon:'',rightWeapon:'M86 12h16v16H86z',
+  leftLeg:'M38 100h8v4H38z',rightLeg:'M114 100h8v4H114z'
+ });
+ const labelY=kind==='scorp-asv'?27:kind.endsWith('-asv')?35:kind==='scorp-rocket-tower'||kind==='merc-rocket-tower'||kind==='darken-rocket-tower'?30:heavy?33:merc?29:50;
  const safeName=crewName.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]!)),labelWidth=Math.min(144,crewName.length*5+8);
- const label=crewName?`<g data-role="crew-name"><rect x="${80-labelWidth/2}" y="${labelY-9}" width="${labelWidth}" height="12" fill="#001006"/><text x="80" y="${labelY}" text-anchor="middle" font-family="monospace" font-size="9" fill="#baff9e" textLength="${labelWidth-6}" lengthAdjust="spacingAndGlyphs">${safeName}</text></g>`:'';
- const fillOpacity=kind==='scorp-tactical'||kind==='scorp-rocket-tower'?'.26':'.08';
- return `<svg viewBox="0 0 160 110" aria-hidden="true">${Object.entries(paths).map(([part,d])=>`<path data-part="${part}" d="${d}" fill="${partColor(parts[part as BodyPart])}" fill-opacity="${fillOpacity}" stroke="${partColor(parts[part as BodyPart])}" stroke-width="1.6" stroke-linejoin="round"/>`).join('')}${label}</svg>`;
+ const label=crewName?`<g data-role="crew-name"><rect x="${80-labelWidth/2}" y="${labelY-9}" width="${labelWidth}" height="12" fill="#001006"/><text x="80" y="${labelY}" text-anchor="middle" font-family="monospace" font-size="9" fill="${crewColor}" textLength="${labelWidth-6}" lengthAdjust="spacingAndGlyphs">${safeName}</text></g>`:'';
+ const fillOpacity=kind==='scorp-tactical'||kind==='scorp-rocket-tower'||kind==='merc-rocket-tower'?'.26':'.08';
+ const draw=(part:BodyPart)=>`<path data-part="${part}" d="${paths[part]}" fill="${partColor(parts[part])}" fill-opacity="${fillOpacity}" stroke="${partColor(parts[part])}" stroke-width="1.6" stroke-linejoin="round"/>`;
+ return `<svg viewBox="0 0 160 110" aria-hidden="true"><g data-hologram-chassis>${draw('leftLeg')}${draw('rightLeg')}</g><g data-hologram-torso>${draw('hull')}${draw('cockpit')}${draw('leftWeapon')}${draw('rightWeapon')}</g>${label}</svg>`;
+}
+
+function yawProjection(angle:number){
+ const facing=Number.isFinite(angle)?angle:0,cosine=Math.cos(facing),sine=Math.sin(facing),side=.28*sine,offset=80*(1-cosine)-55*side+10*sine;
+ return `matrix(${cosine.toFixed(4)} 0 ${side.toFixed(4)} 1 ${offset.toFixed(4)} 0)`;
+}
+
+export function updateHologramPose(root:ParentNode,yaw:number,aim:number){
+ root.querySelector('[data-hologram-chassis]')?.setAttribute('transform',yawProjection(yaw));
+ root.querySelector('[data-hologram-torso]')?.setAttribute('transform',yawProjection(aim));
+}
+
+type PoseUnit={id:string;yaw:number;aim:number};
+type Pose={yaw:number;aim:number};
+export class HologramPoseSnapshots{
+ target:Pose|null=null;
+ self:Pose|null=null;
+ private selected:PoseUnit|null=null;
+ private mounted:PoseUnit|null=null;
+ private cockpit=false;
+ select(target:PoseUnit|null){this.selected=target;this.target=target?{yaw:target.yaw,aim:target.aim}:null;}
+ capture(target:PoseUnit|null,mounted:PoseUnit|null,cockpit:boolean){
+  const entered=cockpit&&!this.cockpit,targetChanged=entered||target!==this.selected,selfUnit=cockpit?mounted:null,selfChanged=entered||selfUnit!==this.mounted;
+  if(targetChanged)this.select(target);
+  if(selfChanged){this.mounted=selfUnit;this.self=selfUnit?{yaw:selfUnit.yaw,aim:selfUnit.aim}:null;}
+  this.cockpit=cockpit;
+  return {targetChanged,selfChanged};
+ }
 }
 
 
-export function infantryHologramSvg(name=''){
+export function infantryHologramSvg(name='',nameColor='#baff9e'){
  const safeName=name.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]!));
- return `<svg viewBox="0 0 100 132" aria-label="${safeName||'歩兵'}"><g stroke="#72ff75" fill="none" stroke-width="3"><circle cx="50" cy="20" r="10"/><path d="M35 36H65L70 70H30ZM35 70L30 110M65 70L70 110M35 38L15 65M65 38L85 65"/></g>${name?`<text data-role="person-name" x="50" y="127" text-anchor="middle" font-family="monospace" font-size="11" fill="#baff9e">${safeName}</text>`:''}</svg>`;
+ return `<svg viewBox="0 0 100 132" aria-label="${safeName||'歩兵'}"><g stroke="#72ff75" fill="none" stroke-width="3"><circle cx="50" cy="20" r="10"/><path d="M35 36H65L70 70H30ZM35 70L30 110M65 70L70 110M35 38L15 65M65 38L85 65"/></g>${name?`<text data-role="person-name" x="50" y="127" text-anchor="middle" font-family="monospace" font-size="11" fill="${nameColor}">${safeName}</text>`:''}</svg>`;
 }

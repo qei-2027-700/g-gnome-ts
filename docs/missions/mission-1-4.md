@@ -35,7 +35,7 @@
 
 Mission選択から1-4を選ぶと、Union TD HAWCに搭乗し、地図の黄色い十字から南を向いて開始する。十字の位置は谷で、最寄りの尾根までは約151 mある。
 
-中央西の Darken Latlon 通信基地は `comm-array`。周辺に `darken-meson-tower`、`darken-sentry`、無人の `darken-tactical`、`power-plant` を置く。ミーゾンタワーは電力プラントへつなぐ。谷の南側に `shield-generator`、その北に Darken 色の `scorp-rocket-tower` と、もう1機の `darken-sentry` を置く。Darken Rocket Tower の機種はなく、Scorp ロケットタワーの名前・勢力・色を上書きしている。`darken-meson-tower` の性能とメッシュは Merc 塔の仮値のまま。
+中央西の Darken Latlon 通信基地は `comm-array`。周辺に `darken-meson-tower`、`darken-sentry`、無人の `darken-tactical`、`power-plant` を置く。ミーゾンタワーは電力プラントへつなぐ。谷の南側に `shield-generator`、その北に `darken-rocket-tower` と、もう1機の `darken-sentry` を置く。`darken-meson-tower` の性能とメッシュは Merc 塔の仮値のまま。
 
 達成は `board-facility` で、通信基地へ一度入ると完了する。出ても達成は残り、再出撃で消える。座標へ近づいただけ、基地を破壊しただけでは完了しない。シールドジェネレーターが生きているあいだは、同じ軍の施設とタワーへ入れない既存の処理を使う。範囲は地図全体。電力プラントと、ミーゾンタワー、ロケットタワーも、ジェネレーターを壊すまで同じ制限を受ける。入れないときの案内は既存の「シールドジェネレーターが稼働中のため入れません。」を使う。
 

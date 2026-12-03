@@ -5,8 +5,8 @@ import {Simulation,makeUnit,distance,angle,AI_TARGET_SETTLE,type Input} from './
 import {KEYBOARD_AIM_RAMP} from './movement.ts';
 import {MISSION} from '../content/mission-1-1.ts';
 import {DEFAULT_MISSION} from '../content/missions/index.ts';
-import {VEHICLES} from '../content/vehicles.ts';
-import {SCORP_ROCKET_TOWER_PORTS} from '../content/vehicle-shapes.ts';
+import {UNION_ROCKET_WEAK_HOMING_SCALE,VEHICLES} from '../content/vehicles.ts';
+import {DARKEN_ROCKET_TOWER_PORTS,SCORP_ROCKET_TOWER_PORTS} from '../content/vehicle-shapes.ts';
 import {validateSettings,defaults} from '../settings.ts';
 const idle:Input={forward:false,back:false,left:false,right:false,boost:false,stop:false,fire1:false,fire2:false};
 const step=(s:Simulation,seconds:number,input:Partial<Input>={})=>{for(let i=0;i<seconds*60;i++)s.tick(1/60,{...idle,...input});};
@@ -38,11 +38,11 @@ test('different weapon slots fire together and only the used slot waits out its 
  const asv=new Simulation('Easy',mission),vehicle=asv.mounted!;asv.tick(1/60,{...idle,fire1:true,fire2:true,fire3:true,fire4:true});assert.deepEqual(vehicle.slotAmmo,[799,799,19,9]);assert.deepEqual(asv.missiles.map(p=>p.weapon),['zWASP','zWASP','SREM','UNKPA']);
 });
 test('machine guns and missiles use weapon intervals across chassis and missions, with per-mission overrides',async()=>{
- assert.equal(MACHINE_GUN_INTERVAL,.36);assert.equal(MACHINE_GUNS.FLECH.interval,.45);assert.equal(MACHINE_GUNS['3cREAP'].interval,.4);assert.ok(Object.entries(MACHINE_GUNS).every(([name,weapon])=>weapon.interval===(name==='FLECH'?.45:name==='3cREAP'?.4:MACHINE_GUN_INTERVAL)));
+ assert.equal(MACHINE_GUN_INTERVAL,.36);assert.equal(MACHINE_GUNS.FLECH.interval,.45);assert.equal(MACHINE_GUNS['3cREAP'].interval,.4);assert.equal(MACHINE_GUNS.DASY.interval,.6);assert.ok(Object.entries(MACHINE_GUNS).every(([name,weapon])=>weapon.interval===(name==='FLECH'?.45:name==='3cREAP'?.4:name==='DASY'?.6:MACHINE_GUN_INTERVAL)));
  const held=mounted(),sentry=held.mounted!,before=sentry.ammo;for(let i=0;i<60;i++)held.tick(1/60,{...idle,fire1:true});assert.equal(before-sentry.ammo,3,'a held Union Sentry FLECH fires three times in the first second');
  const {MISSION_2_4}=await import('../content/missions/mission-2-4.ts');
  for(const [mission,kind,weapon] of [[DEFAULT_MISSION,'union-sentry','FLECH'],[MISSION_2_4,'merc-tactical','DASY'],[MISSION_2_4,'merc-tactical','SAG5T']] as const){
-  const s=new Simulation('Easy',mission),u=makeUnit('shooter',kind,0,0,false,{weapons:[weapon]});if(s.mounted)s.eject('ground');s.units=[u];s.human={x:0,z:0};assert.ok(s.board());s.fire(1);assert.equal(u.cooldown,weapon==='SAG5T'?MISSILE_INTERVAL:weapon==='FLECH'?MACHINE_GUNS.FLECH.interval:MACHINE_GUN_INTERVAL,`${mission.id}/${kind}/${weapon}`);
+  const s=new Simulation('Easy',mission),u=makeUnit('shooter',kind,0,0,false,{weapons:[weapon]});if(s.mounted)s.eject('ground');s.units=[u];s.human={x:0,z:0};assert.ok(s.board());s.fire(1);assert.equal(u.cooldown,weapon==='SAG5T'?MISSILE_INTERVAL:weapon==='FLECH'?MACHINE_GUNS.FLECH.interval:MACHINE_GUNS.DASY.interval,`${mission.id}/${kind}/${weapon}`);
  }
  const mission=structuredClone(MISSION_2_4);mission.weaponOverrides={guns:{DASY:{interval:.2}},missiles:{SAG5T:{interval:3}}};
  const s=new Simulation('Easy',mission),u=s.mounted!;s.fire(1);assert.equal(u.cooldown,.2);u.cooldown=0;s.fire(2);assert.equal(u.cooldown,3);
@@ -54,7 +54,7 @@ test('AI machine gun and missile cooldowns use weapon intervals instead of missi
   s.units=[own,enemy];s.mission.base=undefined;s.mission.rocks=[];s.mission.terrain.cliffs=[];s.mission.tuning.Easy.interval=9;enemy.iff='enemy';enemy.yaw=enemy.aim=Math.PI;enemy.alert=true;
   for(let i=0;i<120&&!s.events.some(e=>e.type==='shot'&&e.unit===enemy);i++)s.tick(1/60,idle);
   assert.ok(s.events.some(e=>e.type==='shot'&&e.unit===enemy),weapon);
-  const expected=weapon==='DASY'?MACHINE_GUN_INTERVAL:MISSILE_INTERVAL;
+  const expected=weapon==='DASY'?MACHINE_GUNS.DASY.interval:MISSILE_INTERVAL;
   assert.ok(enemy.cooldown>0&&enemy.cooldown<=expected,weapon);
  }
 });
@@ -377,6 +377,18 @@ test('Scorp rocket tower UNKPA turns 20 percent faster while tower SREM and Scor
  const ordinary=turn('scorp-asv','UNKPA'),stronger=turn('scorp-rocket-tower','UNKPA');assert.ok(Math.abs(stronger/ordinary-1.2)<1e-6);assert.ok(Math.abs(ordinary-MISSILE_HOMING.turnRate*.05)<1e-6);assert.ok(Math.abs(turn('scorp-rocket-tower','SREM')-ordinary)<1e-6);
 });
 
+test('Union rocket tower homes normally from the first rack and more weakly from the second',()=>{
+ const turn=(slot:1|2)=>{
+  const mission=structuredClone(DEFAULT_MISSION);mission.units=[{id:'seeker-own',kind:'union-rocket-tower',x:0,z:0,pilot:false},{id:'seeker-target',kind:'union-sentry',x:0,z:250,pilot:false}];mission.assignedUnitId='seeker-own';mission.startMountedUnitId='seeker-own';mission.companions=[];mission.personnel=[];mission.objectives=[];mission.completionEnabled=false;mission.rocks=[];mission.base=undefined;mission.terrain={...mission.terrain,cliffs:[],peaks:[]};
+  const s=new Simulation('Easy',mission);s.selected='seeker-target';s.fire(slot);const missile=s.missiles[0]!;
+  assert.equal(missile.weapon,'TCROCK');assert.equal(missile.homingTargetId,'seeker-target');assert.equal(missile.homingScale,slot===2?UNION_ROCKET_WEAK_HOMING_SCALE:undefined);
+  const before={x:missile.vx,y:missile.vy,z:missile.vz};s.units[1].x=60;s.tick(.2,idle);
+  const speed=Math.hypot(missile.vx,missile.vy,missile.vz),beforeSpeed=Math.hypot(before.x,before.y,before.z);
+  return Math.acos(Math.min(1,(before.x*missile.vx+before.y*missile.vy+before.z*missile.vz)/(speed*beforeSpeed)));
+ };
+ const strong=turn(1),weak=turn(2);assert.ok(weak>0.01);assert.ok(strong>weak*1.5);
+});
+
 test('a stopped vehicle is hit by both Scorp rocket tower missiles, while a moving one keeps the scattered aim',()=>{
  const fire=(moving:boolean,slot:number,place:[number,number])=>{
   const mission=structuredClone(DEFAULT_MISSION);mission.completionEnabled=false;mission.rocks=[];mission.base=undefined;mission.terrain={...mission.terrain,cliffs:[],peaks:[]};mission.units=[{id:'own',kind:'union-sentry',x:0,z:0,pilot:true}];mission.assignedUnitId='own';mission.startMountedUnitId='own';mission.companions=[];mission.personnel=[];mission.objectives=[];mission.assaults=[];
@@ -392,6 +404,18 @@ test('a stopped vehicle is hit by both Scorp rocket tower missiles, while a movi
  };
  for(const place of [[0,235],[70,210],[-90,160]] as [number,number][])for(const slot of [1,0])assert.equal(fire(false,slot,place),2,`stopped ${slot} at ${place}`);
  const moving=fire(true,0,[0,235]);assert.ok(moving<2,`moving volley hits ${moving}`);
+});
+
+test('darken rocket tower launches from the face ports using placement yaw',()=>{
+ const tower=makeUnit('darken-ports','darken-rocket-tower',10,20,true);tower.yaw=.4;tower.aim=2;
+ const s=new Simulation();s.units=[tower];
+ const first=s.fireMissile(tower,'CHUM'),second=s.fireMissile(tower,'CHUM');
+ const at=(port:{x:number;y:number;z:number},shot:{x:number;y:number;z:number})=>{
+  assert.ok(Math.abs(shot.x-(tower.x+Math.cos(tower.yaw)*port.x+Math.sin(tower.yaw)*port.z))<1e-8);
+  assert.ok(Math.abs(shot.y-(tower.hoverHeight+port.y))<1e-8);
+  assert.ok(Math.abs(shot.z-(tower.z-Math.sin(tower.yaw)*port.x+Math.cos(tower.yaw)*port.z))<1e-8);
+ };
+ at(DARKEN_ROCKET_TOWER_PORTS[0]!,first);at(DARKEN_ROCKET_TOWER_PORTS[1]!,second);
 });
 
 test('Merc AIP AI makes a slow bounded turn toward a side target while Union AIP keeps its original response',()=>{

@@ -23,7 +23,7 @@ export const MISSION_1_4:MissionDefinition={
   {id:'base-meson',kind:'darken-meson-tower',x:P.meson.x,z:P.meson.z,yaw:Math.PI/2,pilot:true,powerSourceId:'darken-power'},
   {id:'base-sentry',kind:'darken-sentry',x:P.baseSentry.x,z:P.baseSentry.z,yaw:Math.PI/2,pilot:true},
   {id:'spare-td',kind:'darken-tactical',x:P.spareTd.x,z:P.spareTd.z,yaw:0,pilot:false},
-  {id:'shield-rocket',kind:'scorp-rocket-tower',x:P.rocket.x,z:P.rocket.z,yaw:0,pilot:true,overrides:{name:'Darken Rocket Tower',jp:'ダーケン軍 ロケットタワー',faction:'darken',color:'#a6522b'}},
+  {id:'shield-rocket',kind:'darken-rocket-tower',x:P.rocket.x,z:P.rocket.z,yaw:0,pilot:true},
   {id:'shield-sentry',kind:'darken-sentry',x:P.shieldSentry.x,z:P.shieldSentry.z,yaw:0,pilot:true},
  ],
  base:{name:'Darken Latlon',faction:'darken',x:P.comm.x,z:P.comm.z,width:80,depth:80,buildings:[

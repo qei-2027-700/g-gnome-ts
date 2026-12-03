@@ -123,8 +123,9 @@ test('E selects enemy infantry, allies attack it, and infantry rifles can damage
 });
 test('IFF overrides faction for selection, radio and autonomous ally fire, and ejection keeps the code',()=>{
  const s=setup(),ally=s.units[1],enemy=s.units.find(u=>u.id==='scorp-asv')!;enemy.iff=s.iff;assert.equal(s.isHostile(enemy),false);
- ally.iff='1111';assert.equal(s.isHostile(ally),true);assert.equal(s.radioMembers[0].reason,undefined);s.selected=ally.id;assert.equal(s.sendAllyOrder('all','attack').accepted.length,3);
+ ally.iff='1111';assert.equal(s.isHostile(ally),true);assert.equal(s.radioMembers[0].reason,undefined);s.selected=ally.id;
  const soldier=s.forceEject(enemy)!;assert.equal(soldier.iff,enemy.iff);s.selectTarget();assert.equal(s.target,ally);assert.equal(s.isHostile(soldier),false);
+ const orders=s.units.map(u=>u.order);const result=s.sendAllyOrder('all','attack');assert.equal(result.accepted.length,3);assert.equal(ally.iff,s.iff);assert.equal(s.isHostile(ally),false);assert.deepEqual(s.units.map(u=>u.order),orders);assert.equal(s.events.some(e=>e.type==='ally-order'&&e.command==='use-my-iff'),true);
 });
 test('ordered allies fire at an original enemy with matching IFF without pursuing it',()=>{
  const s=setup(),ally=s.units[1],enemy=s.units.find(u=>u.id==='scorp-asv')!;s.mission.completionEnabled=false;s.mission.rocks=[];

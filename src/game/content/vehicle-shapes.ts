@@ -13,6 +13,9 @@ export const SCORP_TACTICAL_RAID_MUZZLES={x:.55,y:-.05,z:2.3} as const;
 // World-height positions of the eight ports on the Scorp Rocket Tower's turning roof.
 export const SCORP_ROCKET_TOWER_PORTS=[10.36,11.05].flatMap(y=>[-.36,.49,1.34,2.19].map(x=>({x,y,z:2.23})));
 
+// Three rows of three holes on the upper-right face. Metres use the 12 m card height. The face stays on the placed yaw.
+export const DARKEN_ROCKET_TOWER_PORTS=[10.74,10.26,9.83].flatMap(y=>[-.16,-.61,-1.07].map(x=>({x,y,z:1.43})));
+
 // Front and rear pairs alternate diagonally. Shared points drive the model and hit envelopes.
 export function mercAssaultLegPose(side:number,front:number,phase=0,run=0){
  const s=VEHICLE_SHAPES['merc-assault'].spider,strength=Math.max(0,Math.min(1,run)),cycle=phase+(side*front>0?0:Math.PI),stride=Math.cos(cycle)*s.step*strength,lift=Math.max(0,Math.sin(cycle))*s.lift*strength,lateral=Math.sin(cycle)*strength;

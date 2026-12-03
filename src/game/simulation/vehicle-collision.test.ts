@@ -228,12 +228,14 @@ test('an ejected person cannot bypass water from the air, and an allied HAWC rou
 });
 test('4-3 Union ASV follows through the east bridge instead of stopping against magma',async()=>{
  const {MISSION_4_3}=await import('../content/missions/mission-4-3.ts'),mission=structuredClone(MISSION_4_3);
- mission.units=mission.units.filter(u=>u.id==='union-player'||u.id==='kylie-asv');mission.companions=mission.companions!.filter(c=>c.personId==='kylie');mission.assaults=[];mission.garrison=[];mission.minefields=[];mission.objectives=[];mission.completionEnabled=false;
- const s=new Simulation('Easy',mission),ally=s.units.find(u=>u.id==='kylie-asv')!;s.mounted!.x=255;s.mounted!.z=470;ally.x=70;ally.z=440;
+ mission.units=mission.units.filter(u=>u.id==='union-player'||u.id==='kylie-asv');mission.companions=mission.companions!.filter(c=>c.personId==='kylie');mission.assaults=[];mission.bridgeEncounter=undefined;mission.garrison=[];mission.minefields=[];mission.objectives=[];mission.completionEnabled=false;
+ const s=new Simulation('Easy',mission),ally=s.units.find(u=>u.id==='kylie-asv')!;
+ const river=mission.terrain.rivers!.find(r=>r.bridgeId==='war-east-bridge')!,bridge=riverFrameAtZ(river,river.bridgeZ),normal={x:bridge.tz,z:-bridge.tx},offset=river.width/2+35;
+ Object.assign(s.mounted!,{x:bridge.x-normal.x*offset,z:bridge.z-normal.z*offset});Object.assign(ally,{x:bridge.x+normal.x*offset,z:bridge.z+normal.z*offset});s.raisedBridges.delete(river.bridgeId);
  assert.deepEqual(s.sendAllyOrder('kylie','follow').accepted,['kylie-asv']);
- const river=mission.terrain.rivers!.find(r=>r.bridgeId==='war-east-bridge')!,bridge=riverFrameAtZ(river,river.bridgeZ);let crossed=false;
+ let crossed=false;
  for(let i=0;i<900;i++){s.tick(.05,idle);if(riverDistance(river,ally.x,ally.z)<river.width/2){const along=(ally.x-bridge.x)*bridge.tx+(ally.z-bridge.z)*bridge.tz;if(Math.abs(along)<river.bridgeWidth/2+5)crossed=true;}}
- assert.ok(crossed);assert.ok(ally.x>210);assert.ok(distance(ally,s.player)<35);
+ assert.ok(crossed);assert.ok(ally.x>bridge.x);assert.ok(distance(ally,s.player)<35);
 });
 test('hostile HAWC crosses the lowered 4-3 bridge to pursue its target',async()=>{
  const {MISSION_4_3}=await import('../content/missions/mission-4-3.ts'),mission=structuredClone(MISSION_4_3);

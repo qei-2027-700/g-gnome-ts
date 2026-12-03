@@ -1,8 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
-import {AIP_HOVER_BOB_SPEED,World} from './renderer.ts';
+import {AIP_HOVER_BOB_SPEED,MINEFIELD_BURN,World} from './renderer.ts';
 import {Simulation,makeUnit} from '../simulation/simulation.ts';
 import type {FacilityType} from '../simulation/facilities.ts';
 import {MISSION} from '../content/mission-1-1.ts';
@@ -12,9 +13,34 @@ import {MISSION_3_5} from '../content/missions/mission-3-5.ts';
 import {MAP_3_5_POINTS} from '../content/missions/mission-3-5-map.ts';
 import {MISSION_3_1} from '../content/missions/mission-3-1.ts';
 import {MAP_1_4_CLIFFS,MAP_1_4_OPENING_CLIFF} from '../content/missions/mission-1-4-map.ts';
+import {MISSION_4_6} from '../content/missions/mission-4-6.ts';
 import {VEHICLE_SHAPES} from '../content/vehicle-shapes.ts';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
 import {boulderColor} from './landscape.ts';
+import {hologramSvg,infantryHologramSvg} from './hologram.ts';
+test('4-6 volcanic ridge mesh meets its collision rectangle and uses basalt colour',()=>{
+ const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512});
+ try{
+  const sim=new Simulation('Easy',MISSION_4_6),world=new World({} as HTMLCanvasElement,sim,engine);
+  assert.ok(world.scene.clearColor.r>world.scene.clearColor.b,'the dusk sky is amber');
+  assert.ok(world.scene.getTransformNodeByName('bridge-hinge-1'));
+  const enemy=sim.units.find(unit=>unit.id==='sheridan-assault')!;
+  assert.match(hologramSvg(enemy.kind,enemy.parts,enemy.spec.name,'#ff5247'),/data-role="crew-name"[\s\S]*fill="#ff5247"[\s\S]*シェリダン/);
+  assert.match(infantryHologramSvg('シェリダン','#ff5247'),/fill="#ff5247"[\s\S]*シェリダン/);
+  const cliff=MISSION_4_6.terrain.cliffs![0]!,mesh=world.scene.getMeshByName(cliff.id)!;
+  assert.ok(mesh);
+  const positions=mesh.getVerticesData('position')!,corners=new Set<string>();
+  for(let i=0;i<positions.length;i+=3)if(positions[i+1]<0)corners.add(`${positions[i]},${positions[i+2]}`);
+  assert.deepEqual([...corners].sort(),[
+   `${-cliff.width/2},${-cliff.depth/2}`,`${-cliff.width/2},${cliff.depth/2}`,
+   `${cliff.width/2},${-cliff.depth/2}`,`${cliff.width/2},${cliff.depth/2}`,
+  ].sort());
+  assert.equal(mesh.position.x,cliff.x);assert.equal(mesh.position.z,cliff.z);
+  const paint=mesh.material as StandardMaterial;
+  assert.equal(paint.diffuseTexture?.name,'cliff-strata');
+  assert.equal(paint.diffuseColor.toHexString(),'#FFFFFF');
+ }finally{engine.dispose();}
+});
 test('3-1 slope meshes meet the ground on the same rectangle that blocks movement',()=>{
  const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512});
  try{
@@ -138,6 +164,85 @@ test('4-2 Scorp facilities use their reference silhouettes and remain inside the
    assert.ok(bounds.minimumWorld.y>=-.2&&bounds.maximumWorld.y<=control.height+.2,`bridge-control: ${mesh.name} y`);
   }
   world.scene.dispose();
+ }finally{engine.dispose();}
+});
+test('Darken power plants keep the electro-chemical card silhouette inside the collision box',async()=>{
+ const {Scene}=await import('@babylonjs/core/scene.js');
+ const {MISSION_1_5}=await import('../content/missions/mission-1-5.ts');
+ const {MISSION_2_6}=await import('../content/missions/mission-2-6.ts');
+ const {makeBase}=await import('./base.ts');
+ const {DARKEN_POWER_ASPECT}=await import('./darken-facilities.ts');
+ const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512});
+ const lip=(mesh:import('@babylonjs/core/Meshes/mesh.js').Mesh)=>{
+  const pos=mesh.getVerticesData('position')!,front=Math.max(...Array.from({length:pos.length/3},(_,i)=>pos[i*3]!));
+  const samples=new Map<number,number>();
+  for(let i=0;i<pos.length;i+=3)if(pos[i]!>=front-.2){const z=Math.round(pos[i+2]!*20)/20;samples.set(z,Math.max(samples.get(z)??0,pos[i+1]!));}
+  return {front,samples};
+ };
+ const normalAt=(mesh:import('@babylonjs/core/Meshes/mesh.js').Mesh,pick:(y:number,x:number)=>boolean)=>{
+  const pos=mesh.getVerticesData('position')!,index=mesh.getIndices()!;
+  let best=0,score=-Infinity,normal=new Vector3();
+  for(let i=0;i<index.length;i+=3){
+   const a=index[i]!*3,b=index[i+1]!*3,c=index[i+2]!*3;
+   const ab=new Vector3(pos[b]!-pos[a]!,pos[b+1]!-pos[a+1]!,pos[b+2]!-pos[a+2]!),ac=new Vector3(pos[c]!-pos[a]!,pos[c+1]!-pos[a+1]!,pos[c+2]!-pos[a+2]!);
+   const n=Vector3.Cross(ab,ac),y=(pos[a+1]!+pos[b+1]!+pos[c+1]!)/3,x=(pos[a]!+pos[b]!+pos[c]!)/3;
+   if(!pick(y,x)||n.lengthSquared()<1e-6)continue;
+   const rank=pick(y,x)?y+x:0;if(rank>score){score=rank;best=i;normal=n.normalize();}
+  }
+  assert.ok(best>=0);return normal;
+ };
+ try{
+  const scene=new Scene(engine);
+  makeBase(scene,MISSION_1_5);
+  const b=MISSION_1_5.base!.buildings.find(item=>item.id==='darken-power')!;
+  const root=scene.getTransformNodeByName('facility-darken-power')!,body=root.getChildMeshes().find(mesh=>mesh.name==='power-plant')!,glow=root.getChildMeshes().find(mesh=>mesh.name==='darken-power-glow')!;
+  assert.equal(root.metadata.facilityId,'darken-power');
+  assert.equal(body.metadata.facility,'power-plant');
+  assert.equal(body.metadata.facilityId,'darken-power');
+  assert.ok(body.getVerticesData('color')!.length===body.getTotalVertices()*4);
+  const glowPaint=glow.material as StandardMaterial;
+  assert.ok(glowPaint.emissiveColor.r>glowPaint.emissiveColor.b&&glowPaint.diffuseColor.g>glowPaint.diffuseColor.b);
+  assert.ok(scene.getMeshByName('shield-generator'));
+  assert.equal(scene.getMeshByName('scorp-power-raised-pipe'),null);
+  const {front,samples}=lip(body);
+  const zs=[...samples.keys()].sort((p,q)=>p-q),z0=zs[0]!,z1=zs.at(-1)!,yMax=Math.max(...samples.values());
+  assert.ok(Math.abs((z1-z0)/yMax-DARKEN_POWER_ASPECT)<.02,`aspect ${(z1-z0)/yMax}`);
+  const xs=body.getVerticesData('position')!;let minX=Infinity;for(let i=0;i<xs.length;i+=3)minX=Math.min(minX,xs[i]!);
+  assert.ok(front-minX<(z1-z0)*.3,`relief depth ${front-minX}`);
+  const heightAt=(u:number)=>{const z=z0+u*(z1-z0);let best=Infinity,y=0;for(const [sample,height] of samples)if(Math.abs(sample-z)<best){best=Math.abs(sample-z);y=height;}return y/yMax;};
+  for(const [u,expected] of [[0,0.03],[0.26,0.51],[0.33,0.17],[0.62,1],[0.74,0.20],[0.89,0.20],[1,0.05]] as const)assert.ok(Math.abs(heightAt(u)-expected)<.04,`${u}: ${heightAt(u)}`);
+  assert.ok(heightAt(.27)>heightAt(.89));
+  let peakU=0,peakY=0;for(const [z,y] of samples)if(y>peakY){peakY=y;peakU=(z-z0)/(z1-z0);}assert.ok(peakU>.58&&peakU<.66);
+  assert.ok(normalAt(body,(_y,x)=>x>front-.3).x>.5);
+  const pos=body.getVerticesData('position')!,index=body.getIndices()!;
+  let roofY=-Infinity,roof=new Vector3();
+  for(let i=0;i<index.length;i+=3){
+   const a=index[i]!*3,b=index[i+1]!*3,c=index[i+2]!*3,xs=[pos[a]!,pos[b]!,pos[c]!];
+   if(Math.max(...xs)-Math.min(...xs)<.2)continue;
+   const ab=new Vector3(pos[b]!-pos[a]!,pos[b+1]!-pos[a+1]!,pos[b+2]!-pos[a+2]!),ac=new Vector3(pos[c]!-pos[a]!,pos[c+1]!-pos[a+1]!,pos[c+2]!-pos[a+2]!);
+   const y=(pos[a+1]!+pos[b+1]!+pos[c+1]!)/3,n=Vector3.Cross(ab,ac);
+   if(y>roofY&&n.lengthSquared()>1e-6){roofY=y;roof=n.normalize();}
+  }
+  assert.ok(roof.y>.3,`roof normal ${roof.toString()}`);
+  let floor=new Vector3(),floorFound=false;
+  for(let i=0;i<index.length;i+=3){
+   const a=index[i]!*3,b=index[i+1]!*3,c=index[i+2]!*3,ys=[pos[a+1]!,pos[b+1]!,pos[c+1]!],xs=[pos[a]!,pos[b]!,pos[c]!];
+   if(Math.max(...ys)>.05||Math.max(...xs)-Math.min(...xs)<.2)continue;
+   const ab=new Vector3(pos[b]!-pos[a]!,pos[b+1]!-pos[a+1]!,pos[b+2]!-pos[a+2]!),ac=new Vector3(pos[c]!-pos[a]!,pos[c+1]!-pos[a+1]!,pos[c+2]!-pos[a+2]!);
+   const n=Vector3.Cross(ab,ac);if(n.lengthSquared()<1e-6)continue;floor=n.normalize();floorFound=true;assert.ok(floor.y<-.3,`floor normal ${floor.toString()}`);
+  }
+  assert.ok(floorFound);
+  for(const mesh of root.getChildMeshes()){
+   mesh.computeWorldMatrix(true);const box=mesh.getBoundingInfo().boundingBox;
+   assert.ok(box.minimumWorld.x>=b.x-b.width/2-.05&&box.maximumWorld.x<=b.x+b.width/2+.05,mesh.name);
+   assert.ok(box.minimumWorld.z>=b.z-b.depth/2-.05&&box.maximumWorld.z<=b.z+b.depth/2+.05,mesh.name);
+   assert.ok(box.minimumWorld.y>=-.05&&box.maximumWorld.y<=b.height+.05,mesh.name);
+  }
+  scene.dispose();
+  const merc=new Scene(engine);makeBase(merc,MISSION_2_6);
+  assert.equal(merc.getMeshByName('darken-power-glow'),null);
+  assert.ok(merc.getMeshByName('power-plant'));
+  merc.dispose();
  }finally{engine.dispose();}
 });
 test('3-3 Scorp command and mine control use faction silhouettes and remain inside their collision footprints',async()=>{
@@ -271,10 +376,16 @@ test('3-4 elevator appears and mine control destruction hides the minefield and 
   world.update(.3);
   assert.equal(minefield?.isEnabled(),false);
   assert.ok(world.scene.getMeshByName('mine-control-smoke'));
-  const site=world.scene.meshes.filter(mesh=>mesh.name==='mine-site-smoke');
-  assert.equal(site.length,1);
   const mines=sim.mission.minefields!.flatMap(field=>field.controlFacilityId===control.id?field.mines:[]);
-  assert.ok(mines.some(mine=>Math.hypot(site[0]!.position.x-mine.x,site[0]!.position.z-mine.z)<2));
+  const site=world.scene.meshes.filter(mesh=>mesh.name==='mine-site-smoke');
+  assert.equal(site.length,mines.length);
+  assert.ok(site.every(mesh=>mines.some(mine=>Math.hypot(mesh.position.x-mine.x,mesh.position.z-mine.z)<2)&&mesh.position.y>3));
+  const tongues=world.scene.meshes.filter(mesh=>mesh.name==='mine-site-flame');
+  assert.equal(tongues.length,mines.length*MINEFIELD_BURN.flameCount);
+  assert.ok(Math.max(...tongues.map(mesh=>mesh.scaling.y))>MINEFIELD_BURN.flameHeight);
+  const low=Math.min(...site.map(mesh=>mesh.position.y));
+  world.update(.5);
+  assert.ok(Math.min(...site.map(mesh=>mesh.position.y))>low+3);
   const fire=world.scene.getTransformNodeByName(`mine-control-fire-${control.id}`);
   assert.equal(fire?.getChildMeshes().filter(mesh=>mesh.name==='mine-control-flame').length,8);
   world.update(1/60);assert.notEqual(fire?.getChildMeshes()[0]?.scaling.y,1);
@@ -674,6 +785,40 @@ test('Merc Tactical Defense has white armor, blue shin panels and a dark unlit u
  assert.ok(pod.position.y>waist.position.y+2);engine.dispose();
 });
 
+test('Darken ASV flares from a narrow gold roof onto separated tracks',async()=>{
+ const {intersectParts}=await import('../simulation/parts.ts');
+ const engine=new NullEngine({renderWidth:960,renderHeight:720,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4});
+ const sim=new Simulation(),unit=makeUnit('boulder','darken-asv',0,0,false);sim.units=[unit];
+ const world=new World({} as HTMLCanvasElement,sim,engine),rig=world.rigs.get('boulder')!;
+ assert.equal(unit.spec.height,3.8);assert.equal(unit.spec.speed,68);assert.equal(unit.spec.shield,35);assert.equal(unit.spec.energy,1300);assert.deepEqual(unit.spec.weapons,['CHUM','DASY']);assert.equal(unit.ammunition.CHUM,30);assert.equal(unit.ammunition.DASY,400);
+ const hull=rig.parts.hull.meshes.find(m=>m.name==='darken asv hull')!;hull.computeWorldMatrix(true);
+ const bounds=hull.getBoundingInfo().boundingBox;
+ assert.ok(bounds.maximumWorld.y>3.7&&bounds.maximumWorld.y<4);
+ const hullWidth=bounds.maximumWorld.x-bounds.minimumWorld.x;
+ assert.ok(hullWidth>3.4&&hullWidth<3.9);
+ const gold=hull.material as StandardMaterial;
+ assert.ok(gold.diffuseColor.r>.65&&gold.diffuseColor.g>.45&&gold.diffuseColor.r>gold.diffuseColor.b*1.5);
+ const left=rig.parts.leftLeg.meshes.find(m=>m.name==='track-belt')!,right=rig.parts.rightLeg.meshes.find(m=>m.name==='track-belt')!;
+ left.computeWorldMatrix(true);right.computeWorldMatrix(true);
+ const leftBox=left.getBoundingInfo().boundingBox,rightBox=right.getBoundingInfo().boundingBox;
+ assert.ok(rightBox.minimumWorld.x-leftBox.maximumWorld.x>1.4);
+ assert.ok(leftBox.minimumWorld.y<.12);
+ assert.ok(leftBox.maximumWorld.y>1.95);
+ assert.ok(rightBox.maximumWorld.x-leftBox.minimumWorld.x>4.3);
+ assert.ok(rightBox.maximumWorld.x-leftBox.minimumWorld.x>hullWidth+.4);
+ const skirt=rig.parts.hull.meshes.find(m=>m.name==='darken asv skirt')!;skirt.computeWorldMatrix(true);
+ const skirtBox=skirt.getBoundingInfo().boundingBox;
+ assert.ok(skirtBox.maximumWorld.x-skirtBox.minimumWorld.x<rightBox.minimumWorld.x-leftBox.maximumWorld.x);
+ assert.equal(rig.parts.hull.meshes.some(m=>m.name==='rear engine grille'||m.name==='weathered shoulder rail'),false);
+ assert.ok(rig.parts.cockpit.meshes.some(m=>m.name==='darken asv slit'));
+ assert.equal(rig.parts.leftWeapon.meshes.filter(m=>m.name==='barrel').length,1);
+ const shape=VEHICLE_SHAPES['darken-asv'];
+ assert.equal(intersectParts(unit,{x:shape.legX,y:.8,z:8},{x:shape.legX,y:.8,z:-8})?.part,'rightLeg');
+ assert.equal(intersectParts(unit,{x:0,y:3.6,z:8},{x:0,y:3.6,z:-8})?.part,'cockpit');
+ assert.equal(intersectParts(unit,{x:0,y:1.3,z:8},{x:0,y:1.3,z:-8})?.part,'hull');
+ engine.dispose();
+});
+
 test('Scorp ASV has a raised sloped body, broad separated treads and green/ochre detailing',async()=>{
  const {MISSION_3_3}=await import('../content/missions/mission-3-3.ts');
  const engine=new NullEngine({renderWidth:1280,renderHeight:720,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4});
@@ -759,7 +904,7 @@ test('external ASV camera keeps its position and horizontal bearing while follow
 });
 
 test('Ul-Urit base and red minefield render, detector exposes only nearby live mines, and 1-1 removes them',async()=>{const {MISSION_3_3}=await import('../content/missions/mission-3-3.ts'),engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4}),s=new Simulation('Easy',MISSION_3_3),world=new World({} as HTMLCanvasElement,s,engine);world.update(0);assert.equal(world.scene.getMeshByName('ul-urit-base-pad'),null);assert.equal(world.scene.getMeshByName('base-hangar-door'),null);assert.equal(world.scene.getMeshByName('base-perimeter-wall'),null);assert.ok(world.scene.getMeshByName('command-center'));assert.ok(world.scene.getMeshByName('minefield-control'));assert.equal(world.scene.meshes.filter(m=>m.name==='tower-column').length,2);assert.ok(world.scene.getMeshByName('red-minefield'));assert.ok(world.scene.meshes.filter(m=>m.name==='detected-mine').every(m=>!m.isVisible));
- s.eject('ground');const detector=s.units.find(u=>u.id==='scorp-asv')!;detector.pilot=false;s.human={x:detector.x,z:detector.z};assert.ok(s.board());detector.x=-500;detector.z=0;world.update(0);assert.ok(world.scene.meshes.some(m=>m.name==='detected-mine'&&m.isVisible));const approach=world.scene.getTransformNodeByName('minefield-base-approach');assert.equal(approach?.isEnabled(),true);const control=s.facilities.find(f=>f.id==='ul-urit-mine-control')!;s.damageFacility(control,control.health,{x:control.x,y:3,z:control.z});world.update(.3);assert.equal(approach?.isEnabled(),false);const site=world.scene.meshes.filter(m=>m.name==='mine-site-smoke');assert.equal(site.length,1);assert.ok(MISSION_3_3.minefields![0]!.mines.some(mine=>Math.hypot(site[0]!.position.x-mine.x,site[0]!.position.z-mine.z)<2));world.reset(new Simulation());world.update(0);assert.equal(world.scene.getMeshByName('red-minefield'),null);assert.equal(world.scene.getMeshByName('command-center'),null);assert.equal(world.scene.getMeshByName('minefield-control'),null);engine.dispose();});
+ s.eject('ground');const detector=s.units.find(u=>u.id==='scorp-asv')!;detector.pilot=false;s.human={x:detector.x,z:detector.z};assert.ok(s.board());detector.x=-500;detector.z=0;world.update(0);assert.ok(world.scene.meshes.some(m=>m.name==='detected-mine'&&m.isVisible));const approach=world.scene.getTransformNodeByName('minefield-base-approach');assert.equal(approach?.isEnabled(),true);const control=s.facilities.find(f=>f.id==='ul-urit-mine-control')!;s.damageFacility(control,control.health,{x:control.x,y:3,z:control.z});world.update(.3);assert.equal(approach?.isEnabled(),false);const site=world.scene.meshes.filter(m=>m.name==='mine-site-smoke');assert.equal(site.length,MINEFIELD_BURN.sitesPerTick);assert.ok(site.every(mesh=>mesh.position.y>3&&MISSION_3_3.minefields![0]!.mines.some(mine=>Math.hypot(mesh.position.x-mine.x,mesh.position.z-mine.z)<2)));assert.ok(world.scene.meshes.filter(m=>m.name==='mine-site-flame').length===MISSION_3_3.minefields![0]!.mines.length*MINEFIELD_BURN.flameCount);world.reset(new Simulation());world.update(0);assert.equal(world.scene.getMeshByName('red-minefield'),null);assert.equal(world.scene.getMeshByName('command-center'),null);assert.equal(world.scene.getMeshByName('minefield-control'),null);engine.dispose();});
 
 test('external HAWC camera position stays fixed while vertical view follows pitch in rear and diagonal views',async()=>{
  const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4}),sim=new Simulation(),world=new World({} as HTMLCanvasElement,sim,engine);
@@ -808,6 +953,45 @@ test('rocket tower reference model has a green faceted body, metal canopy, ochre
  engine.dispose();
 });
 
+test('darken rocket tower is a gold flared tower whose port block faces the placed yaw',async()=>{
+ const {DARKEN_ROCKET_PALETTE}=await import('../content/vehicles.ts');const {hologramSvg}=await import('./hologram.ts');
+ const sim=new Simulation();sim.units=[makeUnit('darken-rocket-reference','darken-rocket-tower',0,20)];
+ const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4}),world=new World({} as HTMLCanvasElement,sim,engine),rig=world.rigs.get('darken-rocket-reference')!;world.update(0);
+ const meshes=rig.root.getChildMeshes(),cap=meshes.find(m=>m.name==='darken-rocket-cap')!;
+ assert.ok(cap);assert.equal(meshes.filter(m=>m.name==='darken-rocket-port').length,9);assert.equal(meshes.some(m=>m.name==='tower-column'||m.name==='tower-support-strut'||m.name==='tower-metal-canopy'),false);
+ assert.equal(rig.parts.hull.paint.find(p=>p.base.toHexString()===DARKEN_ROCKET_PALETTE.gold.toUpperCase())?.base.toHexString(),DARKEN_ROCKET_PALETTE.gold.toUpperCase());
+ sim.units[0].aim=2;world.update(0);assert.equal(rig.root.rotation.y,0);assert.equal(rig.torso.rotation.y,0);
+ const before=cap.computeWorldMatrix(true).clone();sim.units[0].yaw=.7;world.update(0);assert.equal(rig.root.rotation.y,.7);assert.equal(rig.torso.rotation.y,0);assert.equal(cap.computeWorldMatrix(true).equals(before),false);
+ assert.notEqual(hologramSvg('darken-rocket-tower'),hologramSvg('scorp-rocket-tower'));
+ engine.dispose();
+});
+
+test('reused Merc ASV, Merc rocket, pop-up and sweep meshes keep the donor silhouettes',async()=>{
+ const {hologramSvg}=await import('./hologram.ts');
+ const sim=new Simulation();
+ sim.units=[
+  makeUnit('merc-asv','merc-asv',0,0),
+  makeUnit('merc-rocket','merc-rocket-tower',20,0),
+  makeUnit('union-popup','union-popup-turret',40,0),
+  makeUnit('union-sweep','union-sweep-turret',60,0),
+ ];
+ const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:256,deterministicLockstep:true,lockstepMaxSteps:4});
+ try{
+  const world=new World({} as HTMLCanvasElement,sim,engine);world.update(0);
+  const meshes=(id:string)=>world.rigs.get(id)!.root.getChildMeshes();
+  assert.ok(meshes('merc-asv').some(mesh=>mesh.name==='track-belt'));
+  assert.equal(meshes('merc-asv').some(mesh=>mesh.name.startsWith('darken asv')),false);
+  assert.equal(meshes('merc-rocket').filter(mesh=>mesh.name==='tower-rocket-port').length,8);
+  assert.equal(meshes('merc-rocket').some(mesh=>mesh.name.startsWith('darken-rocket')),false);
+  assert.equal(meshes('union-popup').filter(mesh=>mesh.name==='popup-turret-gun').length,1);
+  assert.equal(meshes('union-sweep').filter(mesh=>mesh.name==='popup-turret-gun').length,2);
+  assert.equal(meshes('union-sweep').some(mesh=>mesh.name==='tower-column'),false);
+  assert.equal(hologramSvg('merc-rocket-tower'),hologramSvg('scorp-rocket-tower'));
+  assert.equal(hologramSvg('union-popup-turret'),hologramSvg('scorp-popup-turret'));
+  assert.notEqual(hologramSvg('union-sweep-turret'),hologramSvg('scorp-popup-turret'));
+ }finally{engine.dispose();}
+});
+
 test('Scorp rocket tower cockpit uses its reference frame with live instrument wells',async()=>{
  const {scorpRocketTowerCockpitShellSvg}=await import('./scorp-rocket-tower-cockpit.ts');const shell=scorpRocketTowerCockpitShellSvg();
  assert.ok(shell.includes('assets/cockpits/scorp-rocket-tower.png'));assert.ok(shell.includes('scorp-rocket-tower-metal-mask'));assert.equal(shell.includes('0127'),false);
@@ -840,6 +1024,32 @@ test('Union meson guard tower keeps the square Union tower and swaps the racks f
  assert.ok(Math.abs((rig.cannon?.rotation.y??0)-1.1)<1e-8);assert.ok(Math.abs((rig.cannon?.rotation.x??0)+.2)<1e-8);
  assert.notEqual(hologramSvg('union-meson-tower'),hologramSvg('union-rocket-tower'));
  assert.notEqual(hologramSvg('union-meson-tower'),hologramSvg('scorp-meson-tower'));
+ engine.dispose();
+});
+
+test('each meson guard tower reads as one cannon without a shared barrel',async()=>{
+ const {hologramSvg}=await import('./hologram.ts');
+ const kinds=['merc-meson-tower','darken-meson-tower','scorp-meson-tower','union-meson-tower'] as const;
+ const barrelName={'merc-meson-tower':'meson-cannon','darken-meson-tower':'meson-cannon','scorp-meson-tower':'scorp-meson-cannon','union-meson-tower':'union-meson-cannon'} as const;
+ const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4});
+ const sim=new Simulation();sim.units=kinds.map(kind=>makeUnit(kind,kind,0,20));
+ const world=new World({} as HTMLCanvasElement,sim,engine);
+ const length=new Map<string,number>();
+ for(const kind of kinds){
+  const rig=world.rigs.get(kind)!,barrels=rig.root.getChildMeshes().filter(mesh=>mesh.name===barrelName[kind]);
+  assert.equal(barrels.length,1);
+  const size=barrels[0]!.getBoundingInfo().boundingBox.extendSize;
+  assert.ok(size.z*2>size.x*2,kind);
+  length.set(kind,size.z*2);
+  sim.units.find(unit=>unit.id===kind)!.aim=.8;world.update(0);
+  if(kind==='union-meson-tower'){assert.equal(rig.torso.rotation.y,0);assert.ok(Math.abs((rig.cannon?.rotation.y??0)-.8)<1e-8);}
+  else assert.ok(Math.abs(rig.torso.rotation.y-.8)<1e-8);
+ }
+ assert.ok(length.get('scorp-meson-tower')!==length.get('merc-meson-tower'));
+ assert.ok(length.get('merc-meson-tower')!==length.get('union-meson-tower'));
+ assert.equal(length.get('darken-meson-tower'),length.get('merc-meson-tower'));
+ assert.notEqual(hologramSvg('scorp-meson-tower'),hologramSvg('union-meson-tower'));
+ assert.notEqual(hologramSvg('merc-meson-tower'),hologramSvg('union-meson-tower'));
  engine.dispose();
 });
 
@@ -1133,6 +1343,35 @@ test('Scorp Tactical and rocket tower holograms keep their distinct silhouettes 
  const damaged=hologramSvg('scorp-rocket-tower',{hull:1,cockpit:1,leftWeapon:.5,rightWeapon:1,leftLeg:1,rightLeg:.1});
  assert.match(damaged,/<path data-part="leftWeapon"[^>]*fill="#ffe000"/);
  assert.match(damaged,/<path data-part="rightLeg"[^>]*fill="#ff0000"/);
+});
+
+test('vehicle holograms snapshot turning at target selection and cockpit entry',async()=>{
+ const {hologramSvg,HologramPoseSnapshots,updateHologramPose}=await import('./hologram.ts');
+ const markup=hologramSvg('union-tactical');
+ assert.ok(markup.includes('data-hologram-chassis'));assert.ok(markup.includes('data-hologram-torso'));
+ const pose=()=>{
+  const groups=new Map<string,Map<string,string>>(),root={querySelector(selector:string){return {setAttribute(name:string,value:string){if(!groups.has(selector))groups.set(selector,new Map());groups.get(selector)!.set(name,value);}};}} as unknown as ParentNode;
+  return {root,get:(section:string)=>groups.get(`[data-hologram-${section}]`)?.get('transform')};
+ };
+ const own=makeUnit('own','union-tactical',0,0,true),target=makeUnit('target','darken-tactical',0,50,true),other=makeUnit('other','darken-tactical',0,60,true),selfHolo=pose(),targetHolo=pose(),snapshots=new HologramPoseSnapshots();
+ own.yaw=.4;own.aim=.8;target.yaw=-.5;target.aim=.1;
+ assert.deepEqual(snapshots.capture(target,own,true),{targetChanged:true,selfChanged:true});
+ updateHologramPose(selfHolo.root,snapshots.self!.yaw,snapshots.self!.aim);updateHologramPose(targetHolo.root,snapshots.target!.yaw,snapshots.target!.aim);
+ const initialSelf=selfHolo.get('chassis'),initialTarget=targetHolo.get('chassis');
+ assert.notEqual(selfHolo.get('torso'),initialSelf);assert.notEqual(targetHolo.get('torso'),initialTarget);
+ own.yaw=1.1;own.aim=1.4;target.yaw=.7;target.aim=1.2;
+ assert.deepEqual(snapshots.capture(target,own,true),{targetChanged:false,selfChanged:false});
+ assert.deepEqual(snapshots.self,{yaw:.4,aim:.8});assert.deepEqual(snapshots.target,{yaw:-.5,aim:.1});
+ snapshots.select(target);assert.deepEqual(snapshots.target,{yaw:.7,aim:1.2});assert.deepEqual(snapshots.self,{yaw:.4,aim:.8});
+ other.yaw=.9;other.aim=1.3;
+ assert.deepEqual(snapshots.capture(other,own,true),{targetChanged:true,selfChanged:false});
+ updateHologramPose(targetHolo.root,snapshots.target!.yaw,snapshots.target!.aim);
+ assert.notEqual(targetHolo.get('chassis'),initialTarget);assert.equal(selfHolo.get('chassis'),initialSelf);
+ snapshots.capture(other,own,false);assert.equal(snapshots.self,null);
+ own.yaw=-.8;own.aim=-.4;other.yaw=-1;other.aim=-.6;
+ assert.deepEqual(snapshots.capture(other,own,true),{targetChanged:true,selfChanged:true});
+ updateHologramPose(selfHolo.root,snapshots.self!.yaw,snapshots.self!.aim);updateHologramPose(targetHolo.root,snapshots.target!.yaw,snapshots.target!.aim);
+ assert.notEqual(selfHolo.get('chassis'),initialSelf);assert.deepEqual(snapshots.target,{yaw:-1,aim:-.6});
 });
 
 test('Merc Meson tower has a fixed pedestal, rotating head and one cannon; reset restores the defense scene',async()=>{
@@ -1464,7 +1703,8 @@ test('Merc Assault window scenery sways gently with its gait, freezes on pause a
 
 test('curved 4-2 river has a recessed bed and oriented bridge leaves',async()=>{
  const {MISSION_4_2}=await import('../content/missions/mission-4-2.ts');const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4});
- try{const s=new Simulation('Easy',MISSION_4_2),world=new World({} as HTMLCanvasElement,s,engine);world.update(0);const water=world.scene.getMeshByName('river-water')!,ground=world.scene.getMeshByName('valley')!;assert.ok(water);assert.ok((water.getVerticesData('position')?.length??0)>0);const groundVertices=ground.getVerticesData('position')!;let lowest=Infinity;for(let i=1;i<groundVertices.length;i+=3)lowest=Math.min(lowest,groundVertices[i]!);assert.ok(lowest<-1);assert.ok(Math.abs(world.scene.getTransformNodeByName('bridge-hinge-1')!.rotation.y)>.1);assert.equal(world.scene.getTransformNodeByName('bridge-hinge-1')!.rotation.z,0);
+ try{const s=new Simulation('Easy',MISSION_4_2),world=new World({} as HTMLCanvasElement,s,engine);world.update(0);const water=world.scene.getMeshByName('river-water')!,ground=world.scene.getMeshByName('valley')!;assert.ok(water);assert.ok((water.getVerticesData('position')?.length??0)>0);const groundVertices=ground.getVerticesData('position')!;let lowest=Infinity;for(let i=1;i<groundVertices.length;i+=3)lowest=Math.min(lowest,groundVertices[i]!);assert.ok(lowest<-1);assert.ok(Math.abs(world.scene.getTransformNodeByName('bridge-hinge-1')!.rotation.y)>.1);assert.equal(Math.abs(world.scene.getTransformNodeByName('bridge-hinge-1')!.rotation.z),0);
+ const lowered=world.scene.getMeshByName('bridge-leaf-slab')!;lowered.computeWorldMatrix(true);const deckTop=lowered.getBoundingInfo().boundingBox.maximumWorld.y;assert.ok(deckTop>0&&deckTop<.45,`lowered deck top ${deckTop}`);
  for(const point of [s.mission.terrain.river!.path![0]!,s.mission.terrain.river!.path![7]!,s.mission.terrain.river!.path!.at(-1)!]){
   let nearest=Infinity,bed=Infinity;
   for(let i=0;i<groundVertices.length;i+=3){const distance=Math.hypot(groundVertices[i]!-point.x,groundVertices[i+2]!+ground.position.z-point.z);if(distance<nearest){nearest=distance;bed=groundVertices[i+1]!;}}
@@ -1472,6 +1712,12 @@ test('curved 4-2 river has a recessed bed and oriented bridge leaves',async()=>{
  }
  const control=s.facilities.find(f=>f.id==='bridge-control')!;s.human={x:control.x-control.width/2-1,z:control.z};assert.ok(s.board());world.update(0);assert.equal(world.scene.getTransformNodeByName('facility-bridge-control')!.isEnabled(),false);
  assert.ok(s.raiseBridge());world.completionTime=0;world.update(0);assert.ok(Math.abs(world.scene.getTransformNodeByName('bridge-hinge-1')!.rotation.z)>1.4);assert.ok(world.scene.getTransformNodeByName('bridge-hinge--1')!.rotation.z>1.4);assert.equal(world.scene.getTransformNodeByName('facility-bridge-control')!.isEnabled(),true);
+ const slab=world.scene.getMeshByName('bridge-leaf-slab')!;assert.ok(slab.getBoundingInfo().boundingBox.extendSize.y>.7);assert.equal(world.scene.getMeshByName('bridge-rail'),null);
+ const rail=world.scene.getMeshByName('bridge-leaf-rail')!;assert.ok(rail.position.y>slab.position.y+slab.getBoundingInfo().boundingBox.extendSize.y);
+ assert.equal(world.scene.meshes.filter(mesh=>mesh.name==='bridge-leaf-corner-post').length,8);assert.equal(world.scene.meshes.filter(mesh=>mesh.name==='bridge-leaf-rail').length,4);
+ const colorOf=(name:string)=>(world.scene.getMeshByName(name)!.material as import('@babylonjs/core/Materials/standardMaterial.js').StandardMaterial).diffuseColor;
+ const red=colorOf('bridge-leaf-red'),blue=colorOf('bridge-leaf-blue');assert.ok(red.r>red.g&&red.r>red.b);assert.ok(blue.b>blue.r);assert.ok(world.scene.getMeshByName('bridge-leaf-slot'));
+ assert.equal(world.scene.meshes.filter(mesh=>mesh.name==='bridge-leaf-red').length,8);assert.equal(world.scene.meshes.filter(mesh=>mesh.name==='bridge-leaf-blue').length,4);
  const {bridgeControlMarkup}=await import('./bridge-control.ts');assert.ok(bridgeControlMarkup().includes('id="bridgeSwitch"'));assert.ok(bridgeControlMarkup().includes('bridge-control-building'));
  }finally{engine.dispose();}
 });
@@ -1480,7 +1726,13 @@ test('4-3 renders four lava channels and four bridge decks',async()=>{
  const {MISSION_4_3}=await import('../content/missions/mission-4-3.ts');const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4});
  try{const sim=new Simulation('Easy',MISSION_4_3),world=new World({} as HTMLCanvasElement,sim,engine);world.update(0);
   assert.equal(MISSION_4_3.terrain.biome,'volcanic');assert.equal(world.scene.getMaterialByName('volcanic-ground')?.getActiveTextures()[0]?.name,'mottled-volcanic-ground');assert.ok(world.scene.getMaterialByName('basalt-mountain'));assert.equal(world.scene.meshes.some(mesh=>mesh.name==='scrub'),false);
+  const ground=world.scene.getMeshByName('valley')!;ground.computeWorldMatrix(true);
+  const bounds=ground.getBoundingInfo().boundingBox;
+  assert.ok(bounds.maximumWorld.z>=MISSION_4_3.terrain.maxZ&&bounds.minimumWorld.z<=MISSION_4_3.terrain.minZ);
+  assert.ok(bounds.maximumWorld.x>=MISSION_4_3.terrain.halfWidth&&bounds.minimumWorld.x<=-MISSION_4_3.terrain.halfWidth);
+  assert.equal(world.scene.meshes.filter(mesh=>mesh.name==='rocky-mountain').length,24+MISSION_4_3.terrain.peaks!.length);
   const lava=world.scene.meshes.filter(mesh=>mesh.name==='river-water');assert.equal(lava.length,4);
+  assert.equal(world.scene.meshes.filter(mesh=>mesh.name==='river-junction').length,4);
   for(const mesh of lava){const color=(mesh.material as import('@babylonjs/core/Materials/standardMaterial.js').StandardMaterial).diffuseColor;assert.ok(color.r>color.b);}
   for(const river of MISSION_4_3.terrain.rivers!)for(const side of [-1,1])assert.ok(world.scene.getTransformNodeByName(`bridge-hinge-${river.bridgeId}-${side}`));
   const field=world.scene.getTransformNodeByName('minefield-east-minefield');
@@ -1490,8 +1742,9 @@ test('4-3 renders four lava channels and four bridge decks',async()=>{
   world.update(.3);
   assert.equal(field?.isEnabled(),false);
   const site=world.scene.meshes.filter(mesh=>mesh.name==='mine-site-smoke');
-  assert.equal(site.length,1);
-  assert.ok(MISSION_4_3.minefields![0]!.mines.some(mine=>Math.hypot(site[0]!.position.x-mine.x,site[0]!.position.z-mine.z)<2));
+  assert.equal(site.length,MISSION_4_3.minefields![0]!.mines.length);
+  assert.ok(site.every(mesh=>mesh.position.y>3&&MISSION_4_3.minefields![0]!.mines.some(mine=>Math.hypot(mesh.position.x-mine.x,mesh.position.z-mine.z)<2)));
+  assert.ok(Math.max(...world.scene.meshes.filter(mesh=>mesh.name==='mine-site-flame').map(mesh=>mesh.scaling.y))>MINEFIELD_BURN.flameHeight);
  }finally{engine.dispose();}
 });
 test('4-4 renders one lava ribbon and one bridge deck',async()=>{
@@ -1539,12 +1792,28 @@ test('4-3 current-position marker uses the briefing image landmarks',async()=>{
  const {MAP_4_3_POINTS,MAP_4_3_SOURCE}=await import('../content/missions/mission-4-3-map.ts');
  const {projectMapImagePoint}=await import('./mission-map.ts');
  const image=MISSION_4_3.briefingPresentation!.mapPreview!;
+ assert.ok(existsSync(new URL(image.src)),'4-3 briefing map asset exists');
  assert.equal(image.viewBox,`${MAP_4_3_SOURCE.x} ${MAP_4_3_SOURCE.y} ${MAP_4_3_SOURCE.width} ${MAP_4_3_SOURCE.height}`);
  for(const [point,pixel] of [[MAP_4_3_POINTS.start,[220,100]],[MAP_4_3_POINTS.waypoint1,[307,230]],[MAP_4_3_POINTS.waypoint2,[68,250]],[MAP_4_3_POINTS.waypoint3,[316,385]]] as const){
   const projected=projectMapImagePoint(image,point)!;
   assert.ok(Math.abs(projected.x-(pixel[0]-MAP_4_3_SOURCE.x)/MAP_4_3_SOURCE.width)<1e-9);
   assert.ok(Math.abs(projected.y-(pixel[1]-MAP_4_3_SOURCE.y)/MAP_4_3_SOURCE.height)<1e-9);
  }
+});
+test('4-3 mission map keeps its reference image visible while canvas loading is pending',async()=>{
+ const {MISSION_4_3}=await import('../content/missions/mission-4-3.ts');
+ const {drawMissionMap}=await import('./mission-map.ts');
+ const originalImage=globalThis.Image;
+ class PendingImage {complete=false;naturalWidth=0;src='';onload:(()=>void)|null=null;onerror:(()=>void)|null=null;}
+ const operations:string[]=[],context={clearRect:()=>operations.push('clear'),beginPath:()=>{},arc:()=>{},fill:()=>{},stroke:()=>{},fillText:()=>{}};
+ const canvas={width:600,height:600,clientWidth:800,clientHeight:800,style:{backgroundImage:'',backgroundSize:'',backgroundPosition:'',backgroundRepeat:''},getContext:()=>context} as unknown as HTMLCanvasElement;
+ try{
+  Object.defineProperty(globalThis,'Image',{configurable:true,value:PendingImage});
+  drawMissionMap(new Simulation('Easy',MISSION_4_3),canvas);
+  assert.match(canvas.style.backgroundImage,/4-3map\.png/);
+  assert.ok(canvas.style.backgroundSize.length>0);
+  assert.ok(operations.includes('clear'));
+ }finally{Object.defineProperty(globalThis,'Image',{configurable:true,value:originalImage});}
 });
 
 test('facility hits flash and destroyed buildings leave persistent burned ruins',()=>{

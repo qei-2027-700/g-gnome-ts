@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Simulation,type Input} from './simulation.ts';
-import {INFANTRY_MOVEMENT} from './infantry.ts';
+import {INFANTRY_MAX_KPH,INFANTRY_MOVEMENT,infantryTopSpeed} from './infantry.ts';
 import {KEYBOARD_AIM_RAMP,MANUAL_AIM} from './movement.ts';
 const idle:Input={forward:false,back:false,left:false,right:false,boost:false,stop:false,fire1:false,fire2:false};
 function foot(){const s=new Simulation();s.units=[];return s;}
@@ -36,6 +36,14 @@ test('full prone keeps the crawl until full power, then stays down at 32 km/h',(
  const z=s.human.z;s.events=[];s.tick(.05,idle);assert.ok(s.human.z>z);assert.equal(s.throttle,1);assert.equal(s.prone,true);assert.equal(s.events.filter(event=>event.type==='boost').length,0);
  s.tick(.05,{...idle,stop:true,boost:true});assert.equal(s.throttle,0);assert.equal(s.prone,true);
  step(s,25,{...idle,boost:true});s.tick(.05,{...idle,back:true});assert.equal(s.throttle,0);assert.equal(s.prone,true);step(s,25,{...idle,back:true});assert.ok(Math.abs(s.speed+INFANTRY_MOVEMENT.prone)<1e-8);
+});
+test('full power uses each faction manual top speed, including while prone',()=>{
+ for(const faction of ['union','merc','darken','scorp'] as const){
+  const standing=foot();standing.mission.playerFaction=faction;step(standing,25,{...idle,boost:true});
+  assert.ok(Math.abs(standing.speed-infantryTopSpeed(faction))<1e-8,faction);assert.equal(Math.round(standing.speed*3.6),INFANTRY_MAX_KPH[faction]);
+  const prone=foot();prone.mission.playerFaction=faction;prone.toggleProne();step(prone,25,{...idle,boost:true});
+  assert.equal(prone.prone,true);assert.equal(prone.throttle,1);assert.ok(Math.abs(prone.speed-infantryTopSpeed(faction))<1e-8,`${faction} prone`);
+ }
 });
 test('full power cannot accelerate a player during an ejection flight',()=>{
  const s=foot();s.flight={altitude:20,vy:0,vx:0,vz:0};s.tick(.05,{...idle,boost:true});assert.equal(s.throttle,0);assert.equal(s.events.filter(e=>e.type==='boost').length,0);

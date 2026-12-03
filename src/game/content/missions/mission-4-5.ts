@@ -11,12 +11,13 @@ const originalMap=new URL('../../../../assets/map/4-5/map4-5.png',import.meta.ur
 // On foot, slot 3 is EGGER with 2 rounds and slot 4 is LaserSite. Slot 2 stays GASHR. The helmet frame's LaserSite 0 is a spent bar, not the charge at the start.
 // LaserSite destroys genetics-lab when the aim ray hits that building inside 220 m. The mounted 10 s mark remains.
 // Reference video: https://www.youtube.com/watch?v=_XcvTyyTxyw
-// The central basin is a walkable deck. Two rocket towers stand on it, under the two labels. They are not immune, and UNKPA homing stays at the chassis default.
+// The central basin is a walkable deck. Two rocket towers stand on it, under the two labels. They are not immune.
+// Both racks are TCROCK. The first homes at the normal rate. The second uses the chassis weak scale on every mission.
 // The three meson towers are union-meson-tower. Detection 160 m is provisional. The chassis default is 1000 m. The eastern start is outside that range.
 // Mark range 220 m is unmeasured. The 10 s hold is the walkthrough line "paint it for 10 seconds", not a measured charge bar.
 // Slot 1 on the assault is twin P2MEC. Hold-fire repeats at the chassis's 0.6 s interval. There is no ion strike.
 // Infantry LaserSite recharge is the unmeasured INFANTRY_LASER_SITE.cooldown. One hit spends the laboratory's remaining health. Other buildings are not in the list.
-// The sheet's sweep turrets use the existing sweep-turret building. That kind does not fire.
+// The sheet's sweep turrets stay the sweep-turret building. That building does not fire. The union-sweep-turret vehicle is a separate chassis and is not placed here.
 const faceWest=-Math.PI/2;
 const faceStart=(point:{x:number;z:number})=>Math.atan2(MAP_4_5_POINTS.start.x-point.x,MAP_4_5_POINTS.start.z-point.z);
 const enemyIff='4502';

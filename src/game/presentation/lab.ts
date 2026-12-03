@@ -33,6 +33,17 @@ const referenceByVehicle:Partial<Record<VehicleKind,string>>={
  'scorp-rocket-tower':'docs/reference/vehicles/scorp-rocket-tower/README.md',
  'scorp-meson-tower':'docs/reference/vehicles/scorp-meson-tower/README.md',
  'darken-meson-tower':'docs/reference/vehicles/darken-meson-tower/README.md',
+ 'darken-rocket-tower':'docs/reference/vehicles/darken-rocket-tower/README.md',
+ 'merc-asv':'docs/reference/vehicles/merc-asv/README.md',
+ 'merc-rocket-tower':'docs/reference/vehicles/merc-rocket-tower/README.md',
+ 'scorp-popup-turret':'docs/reference/vehicles/scorp-popup-turret/README.md',
+ 'union-popup-turret':'docs/reference/vehicles/scorp-popup-turret/README.md',
+ 'darken-popup-turret':'docs/reference/vehicles/scorp-popup-turret/README.md',
+ 'merc-popup-turret':'docs/reference/vehicles/scorp-popup-turret/README.md',
+ 'scorp-sweep-turret':'docs/reference/vehicles/sweep-turret/README.md',
+ 'union-sweep-turret':'docs/reference/vehicles/sweep-turret/README.md',
+ 'darken-sweep-turret':'docs/reference/vehicles/sweep-turret/README.md',
+ 'merc-sweep-turret':'docs/reference/vehicles/sweep-turret/README.md',
 };
 const repoUrl='https://github.com/qei-2027-700/g-gnome-ts/blob/main/';
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));

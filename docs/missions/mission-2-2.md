@@ -26,7 +26,11 @@ CRISC川の向こう側にはMerc Sentry HAWCとMerc HAWC Cruiserを置く。西
 
 ## 既存機種による表現
 
-Merc ASVはUnion ASV、MercロケットタワーはScorpロケットタワーを任務内でMerc所属・色・名称に変更して使用する。専用モデルや原作性能の確認はしていない。Mison Guard Towerには既存のMerc Meson Towerを無人で使用する。各機体の性能、建物の耐久、距離、初期方角は試作値。
+Merc ASVは `merc-asv` である。マニュアル本文p.52のLegionnaireに合わせ、90km/h、シールド25、エネルギー1200、全高4.1m、CHUM 40発、zWASP 500発、脱出なし。車体はUnion ASVのメッシュを `#727c8c` で塗った流用で、全高は胴体の高さを上げるだけでメッシュ寸法は変えていない。質量12tの項目はない。装甲100と乗員3はUnion ASVから引き継いだ仮値。
+
+Mercロケットタワーは `merc-rocket-tower` である。マニュアル本文p.54のCHUMとUNKPAの組み合わせ、自給電源に合わせる。弾数は書いていないのでCHUM 50、UNKPA 50の仮値。外観と発射口はScorpロケットタワーの流用。シールド、装甲、エネルギー、全高12m、一斉射撃2発もその塔の仮値を引き継ぐ。Scorp塔のUNKPA追尾1.2はコピーしていない。以前の任務内塗装（ScorpロケットタワーとUnion ASVへ名前と色だけを載せる配置）は使わない。
+
+Mison Guard Towerには既存のMerc Meson Towerを無人で使用する。各建物の耐久、距離、初期方角は試作値。
 
 ## 実装した進行
 

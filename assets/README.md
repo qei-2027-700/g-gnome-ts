@@ -67,5 +67,6 @@
 | [reference/merc-meson-tower/merc-mison.png](reference/merc-meson-tower/merc-mison.png) | Mercミーゾン・ガードタワーの外観基準。濃紺の先広がりの頭部、灰色の台座、赤い塗装片。[専用外観](../docs/reference/vehicles/merc-meson-tower/README.md#merc-misonpngに基づく専用外観2026-10-30) |
 | [reference/merc-assault/merc-assult-hawk-yoko.png](reference/merc-assault/merc-assult-hawk-yoko.png) | ユーザー提供のMerc Assault横向き画像。[4本脚と配色の参照](../docs/reference/vehicles/merc-assault/README.md)。ゲーム画面の背景には使用しない |
 | [reference/darken-tactical/darken-td-front-hawk.png](reference/darken-tactical/darken-td-front-hawk.png) | Darken Tactical Defense HAWCの前面形状と性能・武装。[観察記録](../docs/reference/vehicles/darken/README.md#tactical-defense-hawcstalker) |
+| [reference/darken-rocket-tower/](reference/darken-rocket-tower/) | Darkenロケットタワーの正面カード。[観察記録](../docs/reference/vehicles/darken-rocket-tower/README.md) |
 | [reference/merc-meson-tower/2-6-merc-mison-guard-tower3.png](reference/merc-meson-tower/2-6-merc-mison-guard-tower3.png) | 徒歩視点から見たMercミーゾンタワーの外観と周辺配置の追加資料。塔の機内画像とは区別。[外観の観察記録](../docs/reference/vehicles/merc-meson-tower/README.md#徒歩視点からの外観追加資料2026-10-30) |
 | [reference/merc-meson-tower/merc-mison-guard-tower4.png](reference/merc-meson-tower/merc-mison-guard-tower4.png) | Mercミーゾンタワーの機内。緑の斜め四方向照準・中央十字・目盛り・充填表示の参照。[HUD](../docs/gameplay/cockpit-hud.md#ミーゾンタワーの緑色照準追加画像42026-10-30) |

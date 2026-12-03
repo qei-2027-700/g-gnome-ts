@@ -57,8 +57,8 @@ export const MISSION_4_4:MissionDefinition={
   {id:'enemy-asv',kind:'union-asv',...MAP_4_4_POINTS.asv,yaw:faceStart(MAP_4_4_POINTS.asv),pilot:true,iff:'2622'},
   {id:'enemy-aip',kind:'union-aip',...MAP_4_4_POINTS.aip,yaw:faceStart(MAP_4_4_POINTS.aip),pilot:true,iff:'2622'},
   // Left is the western label, right is the far label.
-  {id:'rocket-tower-1',kind:'union-rocket-tower',...MAP_4_4_POINTS.rocketLeft,yaw:faceStart(MAP_4_4_POINTS.rocketLeft),pilot:true,iff:'2622',overrides:{missileHomingScale:{TCROCK:0}}},
-  {id:'rocket-tower-2',kind:'union-rocket-tower',...MAP_4_4_POINTS.rocketRight,yaw:faceStart(MAP_4_4_POINTS.rocketRight),pilot:true,iff:'2622',overrides:{missileHomingScale:{TCROCK:0}}},
+  {id:'rocket-tower-1',kind:'union-rocket-tower',...MAP_4_4_POINTS.rocketLeft,yaw:faceStart(MAP_4_4_POINTS.rocketLeft),pilot:true,iff:'2622'},
+  {id:'rocket-tower-2',kind:'union-rocket-tower',...MAP_4_4_POINTS.rocketRight,yaw:faceStart(MAP_4_4_POINTS.rocketRight),pilot:true,iff:'2622'},
   {id:'enemy-tactical-2',kind:'union-tactical',...MAP_4_4_POINTS.tacticalSouth1,yaw:faceStart(MAP_4_4_POINTS.tacticalSouth1),pilot:true,iff:'2622'},
   {id:'enemy-tactical-3',kind:'union-tactical',...MAP_4_4_POINTS.tacticalSouth2,yaw:faceStart(MAP_4_4_POINTS.tacticalSouth2),pilot:true,iff:'2622'},
   {id:'enemy-tactical-4',kind:'union-tactical',...MAP_4_4_POINTS.tacticalSouth3,yaw:faceStart(MAP_4_4_POINTS.tacticalSouth3),pilot:true,iff:'2622'},

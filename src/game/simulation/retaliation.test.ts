@@ -109,7 +109,7 @@ test('IFF reset uses the selected mission initial code, works on foot and never 
 test('enemy DASY hits the intervening chassis instead of damaging the player behind it, regardless of blocker IFF',async()=>{
  const {makeUnit}=await import('./simulation.ts');
  for(const iff of ['6707','2620']){const s=new Simulation(),own=makeUnit('own','union-sentry',0,0,false),enemy=makeUnit('gunner','merc-tactical',0,120,true,{weapons:['DASY'],speed:0,ai:{detection:300,strafe:0,keepMoving:false,stopDistance:200,missileVolley:1}}),blocker=makeUnit('cover','merc-sentry',0,60,false);s.mission.rocks=[];s.mission.base=undefined;s.mission.terrain.cliffs=[];s.units=[own,enemy,blocker];s.human={x:0,z:0};s.board();blocker.iff=iff;enemy.yaw=Math.PI;enemy.aim=Math.PI;enemy.alert=true;
-  s.tick(.05,idle);assert.equal(own.shield,own.spec.shield);assert.ok(blocker.shield<blocker.spec.shield);const shot=s.events.find(e=>e.type==='shot'&&e.unit===enemy)!;assert.ok(shot);assert.ok(shot.to!.z>55);assert.ok(shot.to!.z<65);
+  s.tick(.05,idle);assert.equal(own.shield,own.spec.shield);const shot=s.events.find(e=>e.type==='shot'&&e.unit===enemy)!;assert.ok(shot);assert.ok(s.missiles.some(p=>p.weapon==='DASY'));enemy.cooldown=999;tick(s,2);assert.ok(blocker.shield<blocker.spec.shield);assert.equal(own.shield,own.spec.shield);
  }
 });
 

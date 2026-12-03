@@ -1,6 +1,7 @@
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {Scene} from '@babylonjs/core/scene.js';import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder.js';import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';import {Color3} from '@babylonjs/core/Maths/math.color.js';import type {MissionDefinition} from '../content/missions/types.ts';
 import {makeBridgeControlBuilding} from './bridge-control-building.ts';
+import {makeDarkenPowerPlant} from './darken-facilities.ts';
 import {makeScorpFacility} from './scorp-facilities.ts';
 export function makeBase(scene:Scene,mission:MissionDefinition){const material=(name:string,hex:string)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.FromHexString(hex);m.specularColor=Color3.Black();return m;};const base=mission.base;
  if(base){
@@ -11,6 +12,7 @@ export function makeBase(scene:Scene,mission:MissionDefinition){const material=(
   for(const [index,b] of base.buildings.entries()){
    const before=new Set(scene.meshes),id=b.id??`facility-${b.kind??'command'}-${index}`;
    if(base.faction==='scorp'&&(b.kind==='command'||b.kind==='power-plant'||b.kind==='shield-generator'||b.kind==='mine-control')){makeScorpFacility(scene,b,id);continue;}
+   if(base.faction==='darken'&&b.kind==='power-plant'){makeDarkenPowerPlant(scene,b,id);continue;}
    if(b.kind==='bridge-control'){makeBridgeControlBuilding(scene,b,id);continue;}
    if(b.kind==='volcano'){makeVolcano(scene,b,id);continue;}
    if(b.kind==='vehicle-elevator'){drawVehicleElevator(scene,`facility-${id}`,b,id);continue;}

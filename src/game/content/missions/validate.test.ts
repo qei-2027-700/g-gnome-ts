@@ -9,6 +9,8 @@ import {MISSION_3_5} from './mission-3-5.ts';
 import {MISSION_2_2} from './mission-2-2.ts';
 import {MISSION} from './mission-1-1.ts';
 import {MISSION_4_5} from './mission-4-5.ts';
+import {MISSION_4_3} from './mission-4-3.ts';
+import {MISSION_4_6} from './mission-4-6.ts';
 
 test('2-2 reinforcement requires an existing defeated unit and bridge',()=>{
  const mission=structuredClone(MISSION_2_2);
@@ -38,6 +40,22 @@ test('pop-up turrets require their control facility',()=>{
 
 test('every registered mission has valid identities, references and completion data',()=>{
  assert.deepEqual(validateMissions(MISSIONS),[]);
+});
+test('4-3 bridge encounter needs an existing bridge and unique units',()=>{
+ const absent=structuredClone(MISSION_4_3);absent.bridgeEncounter={...absent.bridgeEncounter!,bridgeId:'missing-bridge'};
+ assert.ok(validateMissions([absent]).join('\n').includes('bridge encounter references missing bridge'));
+ const duplicate=structuredClone(MISSION_4_3);duplicate.bridgeEncounter={...duplicate.bridgeEncounter!,units:[duplicate.units[0]!]};
+ assert.ok(validateMissions([duplicate]).join('\n').includes('duplicate unit ID'));
+});
+test('4-6 difficulty vehicle must resolve to a registered kind',()=>{
+ const mission=structuredClone(MISSION_4_6);
+ mission.units=mission.units.map(unit=>unit.id==='player-hawk'?{...unit,kindsByDifficulty:{Hard:'missing-hawk' as never}}:unit);
+ assert.ok(validateMissions([mission]).some(error=>error.includes('invalid difficulty vehicle: Hard / missing-hawk')));
+});
+test('4-6 completion delay must be finite and nonnegative',()=>{
+ const mission=structuredClone(MISSION_4_6);
+ mission.completionDelay=-1;
+ assert.ok(validateMissions([mission]).some(error=>error.includes('completion delay must be nonnegative')));
 });
 test('4-5 completion sequence requires an existing facility, companion and casualty time before victory',()=>{
  const mission=structuredClone(MISSION_4_5);
@@ -74,13 +92,13 @@ test('facility IFF disguise requires a bridge control, valid codes and existing 
 });
 test('3-4 waypoint arrivals and controlled mines reference existing people and facilities',()=>{
  const mission=structuredClone(MISSION_3_4);
- mission.rendezvous={waypointId:999,units:[{...MISSION_3_4.rendezvous!.units[0]!,personId:'missing-person'}]};
+ mission.rendezvous={waypointId:999,radioId:'missing-radio',units:[{...MISSION_3_4.rendezvous!.units[0]!,personId:'missing-person'}]};
  mission.minefields![0]!.controlFacilityId='missing-mine-control';
  const errors=validateMissions([mission]).join('\n');
- for(const expected of ['missing waypoint','matching companion','missing-mine-control'])assert.ok(errors.includes(expected),expected);
+ for(const expected of ['missing waypoint','matching companion','missing-radio','missing-mine-control'])assert.ok(errors.includes(expected),expected);
 });
 test('registered missions do not start units or personnel inside mountain peaks',()=>{
- for(const mission of MISSIONS)for(const [index,peak] of (mission.terrain.peaks??[]).entries())for(const actor of [...mission.units,...(mission.personnel??[])]){
+ for(const mission of MISSIONS)for(const [index,peak] of (mission.terrain.peaks??[]).entries())for(const actor of [...mission.units,...(mission.bridgeEncounter?.units??[]),...(mission.personnel??[])]){
   const radius=Math.hypot((actor.x-peak.x)/(peak.width/2+5),(actor.z-peak.z)/(peak.depth/2+5));
   assert.ok(radius>=1,`${mission.id} peak ${index} encloses ${'id' in actor?actor.id:actor.personId}`);
  }

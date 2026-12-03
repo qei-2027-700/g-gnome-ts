@@ -1,11 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Simulation,makeUnit,HARD_AI_RAPID_MIN_CHARGE,HARD_AI_RAPID_RANGE_FRACTION,type Input} from './simulation.ts';
-import {LASER_FLIGHT_SPEED,LASER_SPEED_TIERS,LASERS,MACHINE_GUNS,weaponDisplayName,weaponMountCount} from '../content/weapons.ts';
+import {LASER_FLIGHT_SPEED,LASER_SPEED_TIERS,LASERS,MACHINE_GUN_INTERVAL,MACHINE_GUNS,weaponDisplayName,weaponMountCount} from '../content/weapons.ts';
 import {laserRange,laserDamage} from './weapons.ts';
 import {MISSION} from '../content/mission-1-1.ts';
 import {MISSION_4_2} from '../content/missions/mission-4-2.ts';
-import {VEHICLE_SHAPES,type VehicleKind} from '../content/vehicles.ts';
+import {UNION_ROCKET_WEAK_HOMING_SCALE,VEHICLE_SHAPES,type VehicleKind} from '../content/vehicles.ts';
+import {SCORP_ROCKET_TOWER_PORTS} from '../content/vehicle-shapes.ts';
 const idle:Input={forward:false,back:false,left:false,right:false,boost:false,stop:false,fire1:false,fire2:false};
 function mounted(kind:VehicleKind='union-sentry'){const s=new Simulation();s.units=[makeUnit('own',kind,0,18,false)];s.human={...MISSION.vehicle};s.board();s.iff='6707';return s;}
 function step(s:Simulation,n=10){for(let i=0;i<n;i++)s.tick(.02,idle);}
@@ -230,13 +231,98 @@ test('Darken Sentry fires RUPP laser and CHUM missile pairs from opposite sides'
  const enemy=new Simulation(),attacker=makeUnit('darken','darken-sentry',0,60,true);enemy.units=[attacker];attacker.iff='5142';attacker.yaw=attacker.aim=Math.PI;attacker.attackCycle=1;attacker.alert=true;enemy.tick(.02,idle);
  assert.equal(enemy.events.filter(e=>e.type==='shot'&&e.weapon==='CHUM').length,2);
 });
+test('Darken AIP uses the manual Vulture loadout of one WART and one DASY',()=>{
+ const s=mounted('darken-aip'),unit=s.mounted!;
+ assert.equal(unit.spec.speed,95);assert.equal(unit.spec.shield,25);assert.equal(unit.spec.energy,1600);assert.equal(unit.spec.height,2.9);
+ assert.deepEqual(unit.spec.weapons,['WART','DASY']);assert.equal(unit.ammunition.DASY,200);
+ assert.equal(weaponMountCount(unit.kind,'WART'),1);assert.equal(weaponMountCount(unit.kind,'DASY'),1);
+ assert.equal(LASERS.WART.range,400);assert.equal(LASERS.WART.energy,0);assert.equal(LASERS.WART.speed,LASER_FLIGHT_SPEED);
+ s.fire(1);assert.equal(s.events.filter(e=>e.type==='shot'&&e.weapon==='WART').length,1);assert.equal(unit.energy,1600);
+ s.fire(2);assert.equal(s.events.filter(e=>e.type==='shot'&&e.weapon==='DASY').length,1);assert.equal(unit.ammunition.DASY,199);
+});
+test('Merc ASV carries one CHUM and one zWASP and does not eject',()=>{
+ const s=mounted('merc-asv'),unit=s.mounted!;
+ assert.equal(unit.spec.speed,90);assert.equal(unit.spec.shield,25);assert.equal(unit.spec.energy,1200);assert.equal(unit.spec.height,4.1);
+ assert.equal(unit.spec.ejectionSeat,false);assert.equal(unit.spec.faction,'merc');
+ assert.deepEqual(unit.spec.weapons,['CHUM','zWASP']);
+ assert.equal(unit.ammunition.CHUM,40);assert.equal(unit.ammunition.zWASP,500);
+ assert.equal(weaponMountCount(unit.kind,'CHUM'),1);assert.equal(weaponMountCount(unit.kind,'zWASP'),1);
+ s.fire(1);assert.equal(s.events.filter(e=>e.type==='shot'&&e.weapon==='CHUM').length,1);assert.equal(unit.ammunition.CHUM,39);
+ s.fire(2);assert.equal(s.events.filter(e=>e.type==='shot'&&e.weapon==='zWASP').length,1);assert.equal(unit.ammunition.zWASP,499);
+});
+test('Merc rocket tower fires CHUM and UNKPA from the reused Scorp ports',()=>{
+ const s=mounted('merc-rocket-tower'),unit=s.mounted!;
+ assert.deepEqual(unit.spec.weapons,['CHUM','UNKPA']);
+ assert.equal(unit.ammunition.CHUM,50);assert.equal(unit.ammunition.UNKPA,50);
+ assert.equal(unit.spec.powerSupply,undefined);assert.equal(unit.spec.missileHomingScale?.UNKPA,undefined);
+ s.fire(1);const shot=s.events.find(e=>e.type==='shot'&&e.weapon==='CHUM');assert.ok(shot?.from);
+ const port=SCORP_ROCKET_TOWER_PORTS[0]!;
+ assert.ok(Math.abs(shot!.from!.x-(unit.x+port.x))<1e-8);assert.ok(Math.abs(shot!.from!.y!-port.y)<1e-8);assert.ok(Math.abs(shot!.from!.z-(unit.z+port.z))<1e-8);
+ assert.equal(s.missiles[0]?.homingScale,undefined);assert.equal(unit.ammunition.CHUM,49);
+ s.fire(2);assert.equal(s.events.filter(e=>e.type==='shot'&&e.weapon==='UNKPA').length,1);assert.equal(unit.ammunition.UNKPA,49);
+});
+test('faction pop-up turrets reuse the unconfirmed TCREAP loadout',()=>{
+ for(const kind of ['union-popup-turret','darken-popup-turret','merc-popup-turret'] as const){
+  const unit=makeUnit(kind,kind,0,0);
+  assert.deepEqual(unit.spec.weapons,['TCREAP']);assert.equal(unit.ammunition.TCREAP,300);assert.equal(unit.spec.boardable,false);
+ }
+});
+test('sweep turrets fire two POPPR rounds and ignore a matching IFF',()=>{
+ assert.equal(MACHINE_GUNS.POPPR.range,100);assert.equal(MACHINE_GUNS.POPPR.damage,1);assert.equal(MACHINE_GUNS.POPPR.infantryDamage,10);assert.equal(MACHINE_GUNS.POPPR.interval,MACHINE_GUN_INTERVAL);
+ assert.equal(weaponMountCount('union-sweep-turret','POPPR'),2);
+ const mission=()=>{const next=structuredClone(new Simulation().mission);next.completionEnabled=false;next.rocks=[];next.base=undefined;next.terrain={...next.terrain,cliffs:[],peaks:[]};next.units=[{id:'own',kind:'union-sentry',x:0,z:0,pilot:true}];next.assignedUnitId='own';next.startMountedUnitId='own';next.companions=[];next.personnel=[];next.objectives=[];return next;};
+ const hostile=new Simulation('Easy',mission()),own=hostile.mounted!;
+ const sweep=makeUnit('sweep','union-sweep-turret',0,50,true);sweep.iff='enemy';sweep.alert=true;sweep.yaw=sweep.aim=Math.atan2(own.x-sweep.x,own.z-sweep.z);hostile.units.push(sweep);
+ hostile.tick(1/60,idle);sweep.cooldown=999;
+ const shots=hostile.events.filter(e=>e.type==='shot'&&e.weapon==='POPPR'&&e.unit===sweep);
+ assert.equal(shots.length,2);assert.equal(sweep.ammunition.POPPR,399);assert.ok(shots[0].from!.x*shots[1].from!.x<0);
+ const friendly=new Simulation('Easy',mission()),mate=makeUnit('mate','union-sweep-turret',0,50,true);mate.iff=friendly.mounted!.iff;mate.alert=true;friendly.units.push(mate);
+ friendly.tick(1/60,idle);assert.equal(friendly.events.some(e=>e.type==='shot'&&e.unit===mate),false);
+});
+test('Darken ASV carries one CHUM and one DASY from its card',()=>{
+ const s=mounted('darken-asv'),unit=s.mounted!;
+ assert.equal(unit.spec.speed,68);assert.equal(unit.spec.shield,35);assert.equal(unit.spec.energy,1300);assert.equal(unit.spec.height,3.8);
+ assert.deepEqual(unit.spec.weapons,['CHUM','DASY']);
+ assert.equal(unit.ammunition.CHUM,30);assert.equal(unit.ammunition.DASY,400);
+ assert.equal(weaponMountCount(unit.kind,'CHUM'),1);assert.equal(weaponMountCount(unit.kind,'DASY'),1);
+ s.fire(1);assert.equal(s.events.filter(e=>e.type==='shot'&&e.weapon==='CHUM').length,1);assert.equal(unit.ammunition.CHUM,29);
+ s.fire(2);assert.equal(s.events.filter(e=>e.type==='shot'&&e.weapon==='DASY').length,1);assert.equal(unit.ammunition.DASY,399);
+});
 test('Darken Tactical Defense fires paired HOMP11 lasers and DASY guns from its shoulder pods',()=>{
  const laser=mounted('darken-tactical'),unit=laser.mounted!;
  assert.deepEqual(unit.spec.weapons,['HOMP11','DASY']);assert.equal(unit.spec.speed,67.5);assert.equal(unit.spec.shield,50);assert.equal(unit.spec.energy,1500);assert.equal(unit.spec.height,7.9);
  assert.equal(weaponMountCount(unit.kind,'HOMP11'),2);assert.equal(weaponMountCount(unit.kind,'DASY'),2);
  laser.fire(1);const beams=laser.events.filter(e=>e.type==='shot'&&e.weapon==='HOMP11');assert.equal(beams.length,2);assert.ok(beams[0].from!.x*beams[1].from!.x<0);assert.equal(unit.energy,1497);
  assert.equal(LASERS.HOMP11.speed,72);assert.equal(laser.missiles.filter(p=>p.weapon==='HOMP11').length,2);assert.ok(laser.missiles.filter(p=>p.weapon==='HOMP11').every(p=>Math.abs(Math.hypot(p.vx,p.vy,p.vz)-72)<1e-8));
- const gun=mounted('darken-tactical'),gunner=gun.mounted!;gun.fire(2);const bullets=gun.events.filter(e=>e.type==='shot'&&e.weapon==='DASY');assert.equal(bullets.length,2);assert.ok(bullets[0].from!.x*bullets[1].from!.x<0);assert.equal(gunner.ammunition.DASY,199);
+ const gun=mounted('darken-tactical'),gunner=gun.mounted!;gun.fire(2);const bullets=gun.events.filter(e=>e.type==='shot'&&e.weapon==='DASY');assert.equal(bullets.length,2);assert.ok(bullets[0].from!.x*bullets[1].from!.x<0);assert.equal(gunner.ammunition.DASY,399);assert.equal(gunner.slotCooldown[1],.6);assert.equal(MACHINE_GUNS.DASY.projectileSpeed,40);assert.equal(gun.missiles.filter(p=>p.weapon==='DASY').length,2);assert.ok(gun.missiles.filter(p=>p.weapon==='DASY').every(p=>Math.abs(Math.hypot(p.vx,p.vy,p.vz)-40)<1e-8));
+});
+test('every DASY carrier uses the slower shared flight and firing interval',()=>{
+ for(const kind of ['darken-tactical','darken-asv','darken-aip','merc-tactical','merc-aip'] as const){
+  const s=mounted(kind),unit=s.mounted!,slot=unit.spec.weapons.indexOf('DASY')+1;
+  assert.ok(slot>0,kind);s.fire(slot);
+  const rounds=s.missiles.filter(p=>p.weapon==='DASY');
+  assert.equal(rounds.length,weaponMountCount(kind,'DASY'),kind);
+  assert.ok(rounds.every(p=>Math.abs(Math.hypot(p.vx,p.vy,p.vz)-40)<1e-8),kind);
+  assert.equal(unit.slotCooldown[slot-1],.6,kind);
+  const ammo=unit.ammunition.DASY;s.fire(slot);assert.equal(unit.ammunition.DASY,ammo,kind);
+ }
+});
+test('printed chassis cards replace the remaining prototype stats',()=>{
+ const unit=(kind:VehicleKind)=>makeUnit(kind,kind,0,0);
+ const darken=unit('darken-sentry');
+ assert.equal(darken.spec.speed,75);assert.equal(darken.spec.shield,60);assert.equal(darken.spec.energy,1000);assert.equal(darken.spec.height,6.3);assert.equal(darken.ammunition.CHUM,100);assert.equal(weaponMountCount('darken-sentry','CHUM'),2);
+ const rapier=unit('union-aip');
+ assert.equal(rapier.spec.speed,100);assert.equal(rapier.spec.shield,20);assert.equal(rapier.spec.energy,1900);assert.equal(rapier.spec.height,2.7);assert.deepEqual(rapier.spec.weapons,['ARC-M','3cREAP']);assert.equal(rapier.ammunition['3cREAP'],220);
+ const wasp=unit('scorp-aip');
+ assert.equal(wasp.spec.speed,90);assert.equal(wasp.spec.shield,24);assert.equal(wasp.spec.energy,1500);assert.equal(wasp.spec.height,3.7);assert.deepEqual(wasp.spec.weapons,['TAR12','zWASP']);assert.equal(wasp.ammunition.zWASP,200);assert.equal(weaponMountCount('scorp-aip','zWASP'),1);
+ assert.equal(weaponMountCount('merc-sentry','RAID'),2);assert.equal(unit('merc-sentry').ammunition.CHUM,25);assert.equal(unit('merc-sentry').spec.ejectionSeat,false);
+ const minotaur=unit('merc-tactical');
+ assert.deepEqual(minotaur.spec.weapons,['DASY','SAG5T','SAG5T','RAID']);assert.equal(minotaur.ammunition.DASY,600);assert.equal(minotaur.slotAmmo[1],40);assert.equal(minotaur.slotAmmo[2],40);assert.equal(weaponMountCount('merc-tactical','RAID'),1);assert.equal(minotaur.spec.ejectionSeat,false);
+ const rocket=unit('darken-rocket-tower');
+ assert.deepEqual(rocket.spec.weapons,['CHUM']);assert.equal(rocket.ammunition.CHUM,100);assert.deepEqual(rocket.spec.missileHomingScale,{});
+ const scorpion=unit('scorp-assault');
+ assert.equal(scorpion.ammunition.zWASP,2000);assert.equal(scorpion.slotAmmo[3],30);assert.equal(scorpion.spec.weapons.some(weapon=>weapon==='HSSO'),false);
+ assert.equal(unit('darken-tactical').ammunition.DASY,400);
 });
 test('Darken Tactical Defense repeats HOMP11 fire while held and stops on release',()=>{
  const s=mounted('darken-tactical'),unit=s.mounted!,fire=()=>s.events.filter(e=>e.type==='shot'&&e.weapon==='HOMP11').length;
@@ -248,7 +334,7 @@ test('Darken Tactical Defense repeats HOMP11 fire while held and stops on releas
 });
 test('laser hits on dismounted players use laser damage rather than missile instant death',()=>{
  const s=new Simulation();s.units[0].x=100;s.units[0].z=-50;s.units[2].z=500;const enemy=s.units[1];enemy.x=0;enemy.z=100;enemy.yaw=Math.PI;enemy.aim=Math.PI;enemy.alert=true;enemy.attackCycle=1;
- s.tick(.02,idle);assert.equal(s.humanHealth,100);assert.ok(s.missiles.some(p=>p.weapon==='RAID'));s.iff='6707';step(s,100);assert.equal(s.humanHealth,100-LASERS.RAID.damage);assert.equal(s.status,'running');
+ s.tick(.02,idle);assert.equal(s.humanHealth,100);assert.ok(s.missiles.some(p=>p.weapon==='RAID'));s.iff='6707';step(s,100);assert.equal(s.humanHealth,100-LASERS.RAID.infantryDamage!*weaponMountCount('merc-sentry','RAID'));assert.equal(s.status,'running');
 });
 
 

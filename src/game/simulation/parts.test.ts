@@ -135,6 +135,16 @@ test('Scorp ASV leaves a central gap below the bridge while both separated track
  u.aim=Math.PI/2;assert.equal(intersectParts(u,{x:12,y:2.12,z:0},{x:-12,y:2.12,z:0})?.part,'hull');
 });
 
+test('darken rocket tower pod follows placement yaw',()=>{
+ const u=makeUnit('darken-rocket','darken-rocket-tower',0,0);
+ u.yaw=0;u.aim=1.2;
+ assert.equal(intersectParts(u,{x:-.9,y:10.26,z:12},{x:-.9,y:10.26,z:-12})?.part,'rightWeapon');
+ assert.equal(intersectParts(u,{x:-.16,y:10.74,z:12},{x:-.16,y:10.74,z:-12})?.part,'leftWeapon');
+ u.yaw=Math.PI/2;
+ assert.equal(intersectParts(u,{x:12,y:10.26,z:.84},{x:-12,y:10.26,z:.84})?.part,'rightWeapon');
+ assert.equal(intersectParts(u,{x:-.9,y:10.26,z:12},{x:-.9,y:10.26,z:-12})?.part,'cockpit');
+});
+
 test('rocket tower canopy turns while its column, launch panels and supports stay fixed',()=>{
  const u=makeUnit('tower','scorp-rocket-tower',0,0);
  for(const rotation of [0,Math.PI/2]){u.yaw=rotation;u.aim=rotation;

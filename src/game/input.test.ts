@@ -165,6 +165,24 @@ test('HAWC mouse look carries past upper-body limits without slowing or moving f
   s.aimMouseBy(-800,0);assert.ok(Math.abs(s.aim+2)<1e-8);s.tick(1/60,readInput(defaults(),new Set()));assert.ok(Math.abs(s.aim+2)<1e-8);assert.deepEqual({x:u.x,z:u.z},start);assert.equal(s.speed,0);
  }
 });
+test('Shift plus horizontal arrows swivels a free upper body, turns a fixed hull, and does not boost',()=>{
+ const settings=defaults(),held=(keys:string[])=>readInput(settings,new Set(keys));
+ const flexible=new Simulation(),hawk=makeUnit('own','union-tactical',0,0,false);flexible.units=[hawk];flexible.human={x:0,z:0};assert.ok(flexible.board());
+ for(let i=0;i<90;i++)flexible.tick(1/60,held(['ShiftLeft','ArrowRight']));
+ assert.equal(hawk.yaw,0);assert.ok(Math.abs(angleOf(hawk.aim-hawk.yaw)-hawk.spec.torsoLimit)<1e-6);assert.equal(hawk.x,0);assert.equal(hawk.z,0);assert.equal(flexible.throttle,0);assert.equal(flexible.events.some(e=>e.type==='boost'),false);
+ const heldAim=hawk.aim;flexible.tick(1/60,held([]));assert.equal(hawk.aim,heldAim);flexible.tick(1/60,held(['ShiftRight','ArrowLeft']));assert.ok(hawk.aim<heldAim);assert.equal(hawk.yaw,0);
+ flexible.tick(.01,held(['Space']));assert.equal(hawk.aim,hawk.yaw);
+ const plain=new Simulation(),plainHawk=makeUnit('plain','union-tactical',0,0,false);plain.units=[plainHawk];plain.human={x:0,z:0};assert.ok(plain.board());plain.tick(1/60,held(['ArrowRight']));assert.ok(plainHawk.yaw>0);assert.equal(plainHawk.aim,plainHawk.yaw);
+ const fixed=new Simulation(),sentry=makeUnit('fixed','union-sentry',0,0,false);fixed.units=[sentry];fixed.human={x:0,z:0};assert.ok(fixed.board());
+ for(let i=0;i<30;i++)fixed.tick(1/60,held(['ShiftLeft','ArrowRight']));assert.ok(sentry.yaw>0);assert.equal(sentry.aim,sentry.yaw);assert.equal(fixed.throttle,0);assert.equal(fixed.events.some(e=>e.type==='boost'),false);
+ const spinner=new Simulation(),asv=makeUnit('asv','union-asv',0,0,false);spinner.units=[asv];spinner.human={x:0,z:0};assert.ok(spinner.board());
+ for(let i=0;i<180;i++)spinner.tick(1/60,held(['ShiftLeft','ArrowRight']));assert.equal(asv.yaw,0);assert.ok(asv.aim>Math.PI);assert.equal(spinner.throttle,0);
+ const towerSim=new Simulation(),tower=makeUnit('tower','merc-meson-tower',0,0,false);towerSim.units=[tower];towerSim.human={x:0,z:0};assert.ok(towerSim.board());
+ towerSim.tick(1/60,held(['ShiftLeft','ArrowRight']));assert.equal(tower.yaw,0);assert.ok(tower.aim>0);assert.equal(towerSim.speed,0);assert.equal(towerSim.throttle,0);
+ const boost=new Simulation(),boosted=makeUnit('boost','union-tactical',0,0,false);boost.units=[boosted];boost.human={x:0,z:0};assert.ok(boost.board());boost.tick(1/60,held(['ShiftLeft']));assert.equal(boost.throttle,1);assert.ok(boost.events.some(e=>e.type==='boost'));
+ const foot=new Simulation();foot.units=[];foot.human={x:0,z:0};foot.tick(1/60,held(['ShiftLeft','ArrowRight']));assert.equal(foot.throttle,1);assert.ok(foot.events.some(e=>e.type==='boost'));
+});
+function angleOf(value:number){return Math.atan2(Math.sin(value),Math.cos(value));}
 test('all mobile chassis share horizontal keyboard and mouse look speed while infantry remains unchanged',()=>{
  for(const kind of ['darken-sentry','union-asv','scorp-asv','darken-asv','union-aip','merc-aip','darken-aip'] as const){
   const s=new Simulation();s.units=[makeUnit('own',kind,0,0,false)];s.human={x:0,z:0};assert.ok(s.board());const settings=defaults();

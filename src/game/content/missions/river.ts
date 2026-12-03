@@ -21,11 +21,11 @@ export function riverFrameAtDistance(river:River,distance:number):RiverFrame{
 }
 
 export function riverFrameAtZ(river:River,z:number):RiverFrame{
- const path=points(river);let best:RiverFrame|undefined,bestDelta=Infinity,along=0;
+ const path=points(river);let best:RiverFrame|undefined,bestDelta=Infinity,bestXDelta=Infinity,along=0;
  for(let i=1;i<path.length;i++){
   const a=path[i-1]!,b=path[i]!,dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz),t=Math.max(0,Math.min(1,(z-a.z)/(dz||1)));
-  const pointZ=a.z+dz*t,delta=Math.abs(pointZ-z);
-  if(delta<bestDelta){bestDelta=delta;best={x:a.x+dx*t,z:pointZ,tx:dx/(length||1),tz:dz/(length||1),distance:along+length*t};}
+  const pointZ=a.z+dz*t,pointX=a.x+dx*t,delta=Math.abs(pointZ-z),xDelta=Math.abs(pointX-river.x);
+  if(delta<bestDelta-1e-6||Math.abs(delta-bestDelta)<=1e-6&&xDelta<bestXDelta){bestDelta=delta;bestXDelta=xDelta;best={x:pointX,z:pointZ,tx:dx/(length||1),tz:dz/(length||1),distance:along+length*t};}
   along+=length;
  }
  return best??riverFrameAtDistance(river,0);

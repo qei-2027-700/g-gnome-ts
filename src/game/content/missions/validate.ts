@@ -1,4 +1,5 @@
 import type {MissionDefinition,Spawn} from './types.ts';
+import {VEHICLES} from '../vehicles.ts';
 
 // Validate authoring references before constructing a simulation or a briefing.
 export function validateMissions(missions:readonly MissionDefinition[]):string[]{
@@ -11,22 +12,27 @@ export function validateMissions(missions:readonly MissionDefinition[]):string[]
   const unique=(values:readonly (string|number)[],label:string)=>{const seen=new Set<string|number>();for(const value of values){if(seen.has(value))fail(`duplicate ${label}: ${value}`);seen.add(value);}return seen;};
   if(mission.footWeapons?.laserSite){const site=mission.footWeapons.laserSite;if(!Number.isFinite(site.range)||site.range<=0)fail('laser site range must be positive');if(!site.facilityIds.length)fail('laser site has no facilities');unique(site.facilityIds,'laser site facility ID');for(const id of site.facilityIds)if(!mission.base?.buildings.some(building=>building.id===id))fail(`laser site references missing facility: ${id}`);}
   if(mission.mountedLaserSite){const site=mission.mountedLaserSite;if(!Number.isFinite(site.range)||site.range<=0)fail('mounted laser site range must be positive');if(!site.facilityIds.length)fail('mounted laser site has no facilities');unique(site.facilityIds,'mounted laser site facility ID');for(const id of site.facilityIds)if(!mission.base?.buildings.some(building=>building.id===id))fail(`mounted laser site references missing facility: ${id}`);}
-  const allUnits=[...mission.units,...(mission.rendezvous?.units??[])];
+  const allUnits=[...mission.units,...(mission.rendezvous?.units??[]),...(mission.bridgeEncounter?.units??[])];
   const units=unique(allUnits.map(u=>u.id),'unit ID');
   const conditionalUnits=new Set(mission.units.filter(unit=>unit.difficulties).map(unit=>unit.id));
   for(const unit of mission.units)if(unit.difficulties){
    if(!unit.difficulties.length||new Set(unit.difficulties).size!==unit.difficulties.length||unit.difficulties.some(difficulty=>!['Easy','Medium','Hard'].includes(difficulty)))fail(`unit ${unit.id} has invalid difficulties`);
    if(unit.personId)fail(`difficulty-limited unit has a crew reference: ${unit.id}`);
   }
+  for(const unit of mission.units)if(unit.kindsByDifficulty)for(const [difficulty,kind] of Object.entries(unit.kindsByDifficulty)){
+   if(!['Easy','Medium','Hard'].includes(difficulty)||!Object.hasOwn(VEHICLES,kind))fail(`unit ${unit.id} has invalid difficulty vehicle: ${difficulty} / ${kind}`);
+  }
   for(const unit of mission.rendezvous?.units??[])if(unit.difficulties)fail(`rendezvous unit cannot be difficulty-limited: ${unit.id}`);
+  for(const unit of mission.bridgeEncounter?.units??[])if(unit.difficulties)fail(`bridge encounter unit cannot be difficulty-limited: ${unit.id}`);
   const waypoints=unique(mission.waypoints.map(w=>w.id),'waypoint ID');
   unique(mission.objectives.map(o=>o.id),'objective ID');
   const people=unique([...allUnits.flatMap(u=>u.personId?[u.personId]:[]),...(mission.personnel??[]).map(p=>p.personId)],'person ID');
-  if(mission.rendezvous){const meeting=mission.rendezvous;if(!waypoints.has(meeting.waypointId))fail(`rendezvous references missing waypoint: ${meeting.waypointId}`);if(!meeting.units.length)fail('rendezvous needs units');for(const unit of meeting.units)if(!unit.personId||!mission.companions?.some(member=>member.personId===unit.personId&&member.unitId===unit.id))fail(`rendezvous unit lacks matching companion: ${unit.id}`);}
+  if(mission.rendezvous){const meeting=mission.rendezvous;if(!waypoints.has(meeting.waypointId))fail(`rendezvous references missing waypoint: ${meeting.waypointId}`);if(!meeting.units.length)fail('rendezvous needs units');for(const unit of meeting.units)if(!unit.personId||!mission.companions?.some(member=>member.personId===unit.personId&&member.unitId===unit.id))fail(`rendezvous unit lacks matching companion: ${unit.id}`);if(meeting.radioId&&!mission.radioTriggers?.some(trigger=>trigger.id===meeting.radioId&&trigger.event==='scripted'))fail(`rendezvous radio references missing scripted trigger: ${meeting.radioId}`);}
+  if(mission.bridgeEncounter){const encounter=mission.bridgeEncounter;if(![mission.terrain.river,...mission.terrain.rivers??[]].some(river=>river?.bridgeId===encounter.bridgeId))fail(`bridge encounter references missing bridge: ${encounter.bridgeId}`);if(!encounter.units.length)fail('bridge encounter needs units');}
   if(mission.vehicleElevator){const e=mission.vehicleElevator;if(![e.x,e.z,e.width,e.depth].every(Number.isFinite)||e.width<=0||e.depth<=0)fail('invalid vehicle elevator');
    if(e.launch){const launch=e.launch;if(!mission.base?.buildings.some(building=>building.id===launch.facilityId&&building.kind==='vehicle-elevator'))fail(`vehicle launch references missing elevator: ${launch.facilityId}`);if(!Number.isFinite(launch.interval)||launch.interval<=0)fail('vehicle launch interval must be positive');if(!Number.isInteger(launch.limit)||launch.limit<1)fail('vehicle launch limit must be a positive integer');if(!/^[0-7]{4}$/.test(launch.iff))fail('vehicle launch has invalid IFF');if(![launch.exit.x,launch.exit.z,launch.yaw??0].every(Number.isFinite))fail('vehicle launch exit is not finite');}}
   const designatorEquipped=(unit:Spawn)=>!!(unit.overrides?.weapons?.includes('LaserSite')||!unit.overrides?.weapons&&mission.vehicleOverrides?.[unit.kind]?.weapons?.includes('LaserSite'));
-  if([...mission.units,...(mission.rendezvous?.units??[])].some(designatorEquipped)&&!mission.mountedLaserSite)fail('LaserSite equipment needs a mounted laser site');
+  if(allUnits.some(designatorEquipped)&&!mission.mountedLaserSite)fail('LaserSite equipment needs a mounted laser site');
   if(mission.shieldProtectionRadius!==undefined&&(!Number.isFinite(mission.shieldProtectionRadius)||mission.shieldProtectionRadius<=0))fail('invalid shield protection radius');
   const unitRef=(id:string,label:string)=>{if(!units.has(id))fail(`${label} references missing unit: ${id}`);else if(conditionalUnits.has(id))fail(`${label} references difficulty-limited unit: ${id}`);};
   unitRef(mission.assignedUnitId,'assignedUnitId');
@@ -153,6 +159,7 @@ export function validateMissions(missions:readonly MissionDefinition[]):string[]
    if(!mission.objectives.some(o=>o.type==='survive-ion-strike'))fail('ion strike needs a survival objective');
   }
   if(mission.objectives.some(o=>o.type==='survive-ion-strike')&&!mission.ionStrike)fail('ion survival objective needs ion strike configuration');
+  if(mission.completionDelay!==undefined&&(!Number.isFinite(mission.completionDelay)||mission.completionDelay<0))fail('completion delay must be nonnegative');
   if(mission.completionSequence){const sequence=mission.completionSequence;
    if(!mission.radioTriggers?.some(r=>r.id===sequence.radioId&&r.event==='completion'))fail('completion sequence references missing radio trigger');
    if(!Number.isFinite(sequence.delay)||sequence.delay<0)fail('completion sequence has invalid delay');
@@ -172,6 +179,7 @@ export function validateMissions(missions:readonly MissionDefinition[]):string[]
   const rivers=[...(mission.terrain.river?[mission.terrain.river]:[]),...(mission.terrain.rivers??[])];unique(rivers.map(r=>r.bridgeId),'bridge ID');
   for(const id of mission.initialRaisedBridges??[])if(!rivers.some(r=>r.bridgeId===id))fail(`initial raised bridge is missing: ${id}`);
   if(mission.openingBridgeRaise){const intro=mission.openingBridgeRaise;if(!rivers.some(r=>r.bridgeId===intro.bridgeId))fail(`opening bridge raise is missing: ${intro.bridgeId}`);if(!(intro.duration>0))fail('opening bridge raise needs a positive duration');}
+  if(mission.bridgeEscape){const rule=mission.bridgeEscape;unitRef(rule.unitId,'bridge escape');if(!rivers.some(r=>r.bridgeId===rule.bridgeId&&r.bridgeWidth>0))fail(`bridge escape references missing bridge: ${rule.bridgeId}`);finitePoint(rule.approach,'bridge escape approach');finitePoint(rule.exit,'bridge escape exit');if(!(rule.lowerRange>0)||!(rule.loseDelay>0))fail('bridge escape needs positive distances and delay');}
   for(const river of rivers)if(river.path){if(river.path.length<2)fail('river path needs at least two points');for(const [i,point] of river.path.entries()){finitePoint(point,`river path point ${i+1}`);if(Math.abs(point.x)>mission.terrain.halfWidth||point.z<mission.terrain.minZ||point.z>mission.terrain.maxZ)fail(`river path point ${i+1} is outside terrain bounds`);}}
   for(const waypoint of mission.waypoints){finitePoint(waypoint,`waypoint ${waypoint.id}`);if(!(waypoint.radius>0))fail(`waypoint ${waypoint.id} needs a positive radius`);}
   for(const image of [mission.briefingPresentation?.mapPreview,mission.briefingPresentation?.vehiclePreview])if(image){

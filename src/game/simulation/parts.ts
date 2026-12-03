@@ -37,12 +37,23 @@ function scorpSentryLegs():PartBox[]{
   return {part:(side<0?'leftLeg':'rightLeg') as BodyPart,x:(from.x+to.x)/2,y:(from.y+to.y)/2,z,w:width,h:Math.hypot(to.x-from.x,to.y-from.y)+width,d:Math.max(width,shape.leg?.d??width),upper:false,segment:{from,to}};
  });
 }
-function boxes(body:Body):PartBox[]{const h=(body.spec??VEHICLES[body.kind]).height,shape=VEHICLE_SHAPES[body.kind],leg='leg' in shape?shape.leg:undefined,torsoY=body.kind==='darken-tactical'?DARKEN_TACTICAL_TORSO_Y:h*.6;return [
+function boxes(body:Body):PartBox[]{const h=(body.spec??VEHICLES[body.kind]).height,shape=VEHICLE_SHAPES[body.kind],leg='leg' in shape?shape.leg:undefined,torsoY=body.kind==='darken-tactical'?DARKEN_TACTICAL_TORSO_Y:h*.6;
+ if(body.kind==='darken-rocket-tower')return [
+  {part:'hull',x:0,y:4.55,z:0,w:9.1,h:8.9,d:5.6,upper:false},
+  {part:'cockpit',x:0,y:10.5,z:0,w:4.6,h:3.2,d:2.9,upper:false},
+  {part:'leftWeapon',x:-.16,y:10.3,z:1.5,w:.55,h:1.7,d:.55,upper:false},
+  {part:'rightWeapon',x:-.84,y:10.3,z:1.5,w:.95,h:1.7,d:.55,upper:false},
+  {part:'leftLeg',x:-3.2,y:.55,z:0,w:1.6,h:1.1,d:2.2,upper:false},
+  {part:'rightLeg',x:3.2,y:.55,z:0,w:1.6,h:1.1,d:2.2,upper:false}
+ ];
+ return [
  {part:'cockpit' as const,x:0,...shape.cockpit,y:torsoY+shape.cockpit.y,upper:!('track' in shape)},
  ...('gunHousing' in shape?[{part:'leftWeapon' as const,x:0,...shape.gunHousing,y:torsoY+shape.gunHousing.y,upper:true}]:[]),
  ...('roof' in shape?[{part:'cockpit' as const,x:0,...shape.roof,y:torsoY+shape.roof.y,upper:true}]:[]),
- {part:'hull' as const,x:0,...shape.hull,d:body.kind==='merc-aip'?4:shape.hull.d,y:torsoY+shape.hull.y,upper:!('track' in shape)&&body.kind!=='merc-meson-tower'&&body.kind!=='darken-meson-tower'&&body.kind!=='scorp-meson-tower'&&body.kind!=='scorp-rocket-tower'},
- ...([-1,1] as const).map(side=>{const upright=body.kind==='darken-tactical'?pitchDarkenTactical(shape.weapon.y,shape.weapon.z):null;return {part:(side<0?'leftWeapon':'rightWeapon') as BodyPart,...shape.weapon,x:side*shape.weapon.x,y:upright?upright.y:torsoY+shape.weapon.y,z:upright?upright.z:shape.weapon.z,upper:!upright&&body.kind!=='scorp-rocket-tower'};}),
+ {part:'hull' as const,x:0,...shape.hull,d:body.kind==='merc-aip'?4:shape.hull.d,y:torsoY+shape.hull.y,upper:!('track' in shape)&&body.kind!=='merc-meson-tower'&&body.kind!=='darken-meson-tower'&&body.kind!=='scorp-meson-tower'&&body.kind!=='scorp-rocket-tower'&&body.kind!=='merc-rocket-tower'},
+ // The center plate hangs below the wedge, between the tracks. Same extents as the skirt mesh.
+ ...('track' in shape&&body.kind==='darken-asv'?[(()=>{const top=torsoY+shape.hull.y-shape.hull.h/2,bottom=shape.track.y-shape.track.h*.15,inner=shape.legX-shape.track.w/2;return {part:'hull' as const,x:0,y:(top+bottom)/2,z:shape.hull.z+.12,w:inner*2-.72,h:top-bottom,d:shape.hull.d*.68,upper:false};})()]:[]),
+ ...([-1,1] as const).map(side=>{const upright=body.kind==='darken-tactical'?pitchDarkenTactical(shape.weapon.y,shape.weapon.z):null;return {part:(side<0?'leftWeapon':'rightWeapon') as BodyPart,...shape.weapon,x:side*shape.weapon.x,y:upright?upright.y:torsoY+shape.weapon.y,z:upright?upright.z:shape.weapon.z,upper:!upright&&body.kind!=='scorp-rocket-tower'&&body.kind!=='merc-rocket-tower'};}),
  ...(body.kind==='merc-aip'?([-1,1] as const).map(side=>({part:'cockpit' as const,x:side*shape.weapon.x,y:torsoY+shape.weapon.y+shape.weapon.h/2+.15,z:shape.weapon.z,w:shape.weapon.w,h:.3,d:shape.weapon.d*.7,upper:true})):[]),
  ...('chinWeapon' in shape?([-1,1] as const).map(side=>({part:(side<0?'leftWeapon':'rightWeapon') as BodyPart,...shape.chinWeapon,x:side*shape.chinWeapon.x,y:torsoY+shape.chinWeapon.y,upper:true})):[]),
  ...('shoulder' in shape?([-1,1] as const).map(side=>({part:(side<0?'leftLeg':'rightLeg') as BodyPart,...shape.shoulder,x:side*shape.shoulder.x,y:torsoY+shape.shoulder.y,upper:false})):[]),
@@ -58,7 +69,7 @@ export function buildingClearance(body:Body){
 export function intersectParts(body:Body,from:Point,to:Point,padding=0){
  let best:{part:BodyPart;t:number;point:Point}|null=null;
  for(const box of boxes(body)){
-  const yaw=body.kind==='union-rocket-tower'||body.kind==='union-meson-tower'&&box.part!=='leftWeapon'&&box.part!=='rightWeapon'?0:box.upper&&(body.spec??VEHICLES[body.kind]).torsoLimit!==0?body.aim:(body.spec??VEHICLES[body.kind]).category==='tower'?0:body.yaw,c=Math.cos(yaw),s=Math.sin(yaw);
+  const yaw=body.kind==='darken-rocket-tower'?body.yaw:body.kind==='union-rocket-tower'||body.kind==='union-meson-tower'&&box.part!=='leftWeapon'&&box.part!=='rightWeapon'?0:box.upper&&(body.spec??VEHICLES[body.kind]).torsoLimit!==0?body.aim:(body.spec??VEHICLES[body.kind]).category==='tower'?0:body.yaw,c=Math.cos(yaw),s=Math.sin(yaw);
   const local=(p:Point)=>{let y=p.y,z=(p.x-body.x)*s+(p.z-body.z)*c;if((body.kind==='merc-meson-tower'||body.kind==='darken-meson-tower'||body.kind==='scorp-meson-tower'||body.kind==='union-meson-tower')&&(box.part==='leftWeapon'||box.part==='rightWeapon')){const pivot=(body.spec??VEHICLES[body.kind]).height*.6+VEHICLE_SHAPES[body.kind].weapon.y,pitch=body.aimPitch??0,relative=y-pivot;y=pivot+relative*Math.cos(pitch)-z*Math.sin(pitch);z=relative*Math.sin(pitch)+z*Math.cos(pitch);}if(body.kind==='darken-tactical'&&box.upper){const dy=y-DARKEN_TACTICAL_TORSO_Y,c=Math.cos(DARKEN_TACTICAL_HUNCH),s=Math.sin(DARKEN_TACTICAL_HUNCH),ly=dy*c+z*s,lz=-dy*s+z*c;y=DARKEN_TACTICAL_TORSO_Y+ly;z=lz;}const point={x:(p.x-body.x)*c-(p.z-body.z)*s-box.x,y:y-box.y,z:z-box.z};
     if(box.segment){const a=box.segment.from,b=box.segment.to,dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,length=Math.hypot(dx,dy,dz),flat=Math.hypot(dx,dz),ux=dz/flat,uz=-dx/flat,vx=dy*uz/length,vy=(dz*ux-dx*uz)/length,vz=-dy*ux/length;return {x:point.x*ux+point.z*uz,y:(point.x*dx+point.y*dy+point.z*dz)/length,z:point.x*vx+point.y*vy+point.z*vz};}
     return point;};
@@ -84,7 +95,7 @@ export function sweptVehicleContact(body:Body,previous:{x:number;z:number},from:
 
 
 // Conservative horizontal envelopes for the current procedural HAWC models.
-export const vehicleRadius=(kind:VehicleKind)=>kind==='scorp-rocket-tower'||kind==='union-rocket-tower'||kind==='union-meson-tower'?5.7:kind.endsWith('-tactical')?4.1:3.5;
+export const vehicleRadius=(kind:VehicleKind)=>kind==='scorp-rocket-tower'||kind==='merc-rocket-tower'||kind==='darken-rocket-tower'||kind==='union-rocket-tower'||kind==='union-meson-tower'?5.7:kind.endsWith('-tactical')?4.1:3.5;
 export function vehicleContactFraction(body:Body,to:{x:number;z:number},other:Body):number|null{
  const dx=to.x-body.x,dz=to.z-body.z,ox=body.x-other.x,oz=body.z-other.z;
  const radius=vehicleRadius(body.kind)+vehicleRadius(other.kind),a=dx*dx+dz*dz,b=ox*dx+oz*dz,c=ox*ox+oz*oz-radius*radius;

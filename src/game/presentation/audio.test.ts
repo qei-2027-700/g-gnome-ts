@@ -437,6 +437,18 @@ test('1-5 plays the assigned combat BGM at launch and stops it when the mission 
  });
 });
 
+test('4-6 starts with the 3-3 music and switches once to Union March in Sheridan combat',async()=>{
+ const {MISSION_4_6}=await import('../content/missions/mission-4-6.ts');
+ await musicFixture(async(audio,tracks)=>{
+  audio.beginMissionMusic(MISSION_4_6);audio.updateMissionMusic(0,false);await Promise.resolve();
+  assert.equal(tracks.length,1);assert.equal(tracks[0].src,'start.mp3');
+  audio.missionMusicDetected('union-tactical');audio.updateMissionMusic(1,false);assert.equal(tracks.length,1);
+  audio.missionMusicDetected('union-assault');audio.updateMissionMusic(2,false);await Promise.resolve();
+  assert.equal(tracks.length,2);assert.equal(tracks[0].paused,true);assert.equal(tracks[1].src,'union-march.mp3');
+  tracks[1].currentTime=7;audio.missionMusicDetected('union-assault');audio.updateMissionMusic(3,false);
+  assert.equal(tracks.length,2);assert.equal(tracks[1].currentTime,7);
+ });
+});
 test('1-1 switches to combat music once when a Merc Sentry HAWC detects the player',async()=>{
  const {MISSION}=await import('../content/mission-1-1.ts');
  await musicFixture(async(audio,tracks)=>{

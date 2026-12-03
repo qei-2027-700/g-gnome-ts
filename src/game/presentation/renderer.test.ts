@@ -8,6 +8,10 @@ import {Simulation,makeUnit} from '../simulation/simulation.ts';
 import type {FacilityType} from '../simulation/facilities.ts';
 import {MISSION} from '../content/mission-1-1.ts';
 import {MISSION_3_4} from '../content/missions/mission-3-4.ts';
+import {MISSION_1_5} from '../content/missions/mission-1-5.ts';
+import {MISSION_2_2} from '../content/missions/mission-2-2.ts';
+import {MISSION_4_3} from '../content/missions/mission-4-3.ts';
+import {terrainRivers} from '../content/missions/river.ts';
 import {MISSION_3_2} from '../content/missions/mission-3-2.ts';
 import {MISSION_3_5} from '../content/missions/mission-3-5.ts';
 import {MAP_3_5_POINTS} from '../content/missions/mission-3-5-map.ts';
@@ -1863,6 +1867,23 @@ test('3-4 terrain renders both blocked color regions and projects the player ont
   assert.ok(Math.abs(world.scene.getTransformNodeByName('bridge-hinge-1')!.rotation.z)>1.4);
   sim.raisedBridges.delete('ur-alr-bridge');world.update(0);
   assert.ok(Math.abs(world.scene.getTransformNodeByName('bridge-hinge-1')!.rotation.z)<1e-6);
+ }finally{engine.dispose();}
+});
+
+test('switching missions keeps only the current mission bridges',()=>{
+ const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512});
+ try{
+  const world=new World({} as HTMLCanvasElement,new Simulation('Easy',MISSION_3_1),engine);
+  for(const mission of [MISSION_3_4,MISSION_3_4,MISSION_4_3,MISSION_2_2,MISSION_1_5,MISSION_3_1,MISSION_3_4]){
+   world.reset(new Simulation('Easy',mission));
+   const expected=terrainRivers(mission.terrain).filter(river=>river.bridgeWidth>0).length*2;
+   const hinges=world.scene.transformNodes.filter(node=>node.name.startsWith('bridge-hinge-'));
+   const root=world.scene.getTransformNodeByName('mission-terrain');
+   assert.equal(hinges.length,expected,`${mission.id}: bridge hinges`);
+   assert.equal(world.scene.transformNodes.filter(node=>node.name==='bridge-leaf').length,expected,`${mission.id}: bridge leaves`);
+   assert.equal(world.scene.meshes.filter(mesh=>mesh.name==='bridge-leaf-slab').length,expected,`${mission.id}: bridge decks`);
+   assert.ok(hinges.every(node=>node.parent===root),`${mission.id}: bridges belong to the current terrain`);
+  }
  }finally{engine.dispose();}
 });
 

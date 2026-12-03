@@ -41,6 +41,11 @@ test('pop-up turrets require their control facility',()=>{
 test('every registered mission has valid identities, references and completion data',()=>{
  assert.deepEqual(validateMissions(MISSIONS),[]);
 });
+test('a bridge anchor must stay on its river path',()=>{
+ const mission=structuredClone(MISSION_3_4);
+ mission.terrain.river={...mission.terrain.river!,x:mission.terrain.river!.x+200};
+ assert.ok(validateMissions([mission]).some(error=>error.includes('bridge ur-alr-bridge anchor is away from its river')));
+});
 test('4-3 bridge encounter needs an existing bridge and unique units',()=>{
  const absent=structuredClone(MISSION_4_3);absent.bridgeEncounter={...absent.bridgeEncounter!,bridgeId:'missing-bridge'};
  assert.ok(validateMissions([absent]).join('\n').includes('bridge encounter references missing bridge'));

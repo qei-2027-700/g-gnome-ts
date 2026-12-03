@@ -88,7 +88,7 @@ function tracedSlopes():Cliff[]{
 
 export const MISSION_2_2_TERRAIN:Terrain={
  biome:'snow',weather:'overcast',ridgeStyle:'rocky',halfWidth:1200,minZ:-930,maxZ:540,ridgeHeight:120,ridgeVariation:50,seed:22,
- river:{bridgeId:'crisc-bridge',...map22PixelToWorld(390,247),width:32,length:840,bridgeZ:map22PixelToWorld(390,247).z,bridgeWidth:48,path:CRISC_PATH.map(([x,y])=>map22PixelToWorld(x,y))},
+ river:{bridgeId:'crisc-bridge',...map22PixelToWorld(380,247),width:32,length:840,bridgeZ:map22PixelToWorld(380,247).z,bridgeWidth:48,path:CRISC_PATH.map(([x,y])=>map22PixelToWorld(x,y))},
  rivers:[{bridgeId:'spring-bridge',...map22PixelToWorld(346,213),width:30,length:1300,bridgeZ:map22PixelToWorld(346,213).z,bridgeWidth:22,path:SPRING_PATH.map(([x,y])=>map22PixelToWorld(x,y))}],
  cliffs:tracedSlopes(),
 };

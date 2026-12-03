@@ -1,5 +1,6 @@
 import type {MissionDefinition,Spawn} from './types.ts';
 import {VEHICLES} from '../vehicles.ts';
+import {riverFrameAtZ} from './river.ts';
 
 // Validate authoring references before constructing a simulation or a briefing.
 export function validateMissions(missions:readonly MissionDefinition[]):string[]{
@@ -180,7 +181,7 @@ export function validateMissions(missions:readonly MissionDefinition[]):string[]
   for(const id of mission.initialRaisedBridges??[])if(!rivers.some(r=>r.bridgeId===id))fail(`initial raised bridge is missing: ${id}`);
   if(mission.openingBridgeRaise){const intro=mission.openingBridgeRaise;if(!rivers.some(r=>r.bridgeId===intro.bridgeId))fail(`opening bridge raise is missing: ${intro.bridgeId}`);if(!(intro.duration>0))fail('opening bridge raise needs a positive duration');}
   if(mission.bridgeEscape){const rule=mission.bridgeEscape;unitRef(rule.unitId,'bridge escape');if(!rivers.some(r=>r.bridgeId===rule.bridgeId&&r.bridgeWidth>0))fail(`bridge escape references missing bridge: ${rule.bridgeId}`);finitePoint(rule.approach,'bridge escape approach');finitePoint(rule.exit,'bridge escape exit');if(!(rule.lowerRange>0)||!(rule.loseDelay>0))fail('bridge escape needs positive distances and delay');}
-  for(const river of rivers)if(river.path){if(river.path.length<2)fail('river path needs at least two points');for(const [i,point] of river.path.entries()){finitePoint(point,`river path point ${i+1}`);if(Math.abs(point.x)>mission.terrain.halfWidth||point.z<mission.terrain.minZ||point.z>mission.terrain.maxZ)fail(`river path point ${i+1} is outside terrain bounds`);}}
+  for(const river of rivers)if(river.path){if(river.path.length<2)fail('river path needs at least two points');for(const [i,point] of river.path.entries()){finitePoint(point,`river path point ${i+1}`);if(Math.abs(point.x)>mission.terrain.halfWidth||point.z<mission.terrain.minZ||point.z>mission.terrain.maxZ)fail(`river path point ${i+1} is outside terrain bounds`);}if(river.bridgeWidth>0&&river.path.length>1){const bridge=riverFrameAtZ(river,river.bridgeZ);if(Math.hypot(bridge.x-river.x,bridge.z-river.bridgeZ)>river.width/2)fail(`bridge ${river.bridgeId} anchor is away from its river`);}}
   for(const waypoint of mission.waypoints){finitePoint(waypoint,`waypoint ${waypoint.id}`);if(!(waypoint.radius>0))fail(`waypoint ${waypoint.id} needs a positive radius`);}
   for(const image of [mission.briefingPresentation?.mapPreview,mission.briefingPresentation?.vehiclePreview])if(image){
    if(!image.src||!(image.width>0)||!(image.height>0)||!/^[-\d.]+\s+[-\d.]+\s+[\d.]+\s+[\d.]+$/.test(image.viewBox))fail('invalid briefing preview image');

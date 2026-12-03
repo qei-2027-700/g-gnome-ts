@@ -962,7 +962,7 @@ export class World {
       const waterMaterial=water.material as StandardMaterial;waterMaterial.specularColor=river.surface==='lava'?new Color3(.5,.13,.02):new Color3(.42,.52,.62);waterMaterial.emissiveColor=color(river.surface==='lava'?'#9b2208':'#10283b');
       if(river.bridgeWidth>0){const bridge=riverFrameAtZ(river,river.bridgeZ),bridgeYaw=Math.atan2(bridge.tx,bridge.tz);
       for(const side of [-1,1]){
-        const hinge=new TransformNode(river===terrain.river?`bridge-hinge-${side}`:`bridge-hinge-${river.bridgeId}-${side}`,this.scene);hinge.position.set(bridge.x+bridge.tz*side*(river.width/2+9),.2,bridge.z-bridge.tx*side*(river.width/2+9));hinge.rotation.y=bridgeYaw;
+        const hinge=new TransformNode(river===terrain.river?`bridge-hinge-${side}`:`bridge-hinge-${river.bridgeId}-${side}`,this.scene);hinge.parent=this.terrainRoot;hinge.position.set(bridge.x+bridge.tz*side*(river.width/2+9),.2,bridge.z-bridge.tx*side*(river.width/2+9));hinge.rotation.y=bridgeYaw;
         makeBridgeLeaf(this.scene,hinge,side,(river.width+18)/2,river.bridgeWidth);
       }}
     }

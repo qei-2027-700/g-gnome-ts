@@ -13,6 +13,9 @@ export const SCORP_TACTICAL_RAID_MUZZLES={x:.55,y:-.05,z:2.3} as const;
 // World-height positions of the eight ports on the Scorp Rocket Tower's turning roof.
 export const SCORP_ROCKET_TOWER_PORTS=[10.36,11.05].flatMap(y=>[-.36,.49,1.34,2.19].map(x=>({x,y,z:2.23})));
 
+// Eight visible Merc card ports on the upper rack; exact tube count and spacing are provisional.
+export const MERC_ROCKET_TOWER_PORTS=[10.55,11.25].flatMap(y=>[-1.25,-.42,.42,1.25].map(x=>({x,y,z:2.23})));
+
 // Three rows of three holes on the upper-right face. Metres use the 12 m card height. The face stays on the placed yaw.
 export const DARKEN_ROCKET_TOWER_PORTS=[10.74,10.26,9.83].flatMap(y=>[-.16,-.61,-1.07].map(x=>({x,y,z:1.43})));
 

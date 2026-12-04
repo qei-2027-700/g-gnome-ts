@@ -28,7 +28,7 @@
 | [union-rocket-tower/](union-rocket-tower/README.md) | Unionロケットタワーの正面カードと機内画像 |
 | [union-meson-tower/](union-meson-tower/README.md) | Unionミーゾン・ガードタワー。ロケットタワーと同じ角塔。屋上の砲と中段の出っ張り |
 | [merc-asv/](merc-asv/README.md) | Merc ASV（Legionnaire）。Union ASVの車体を流用。マニュアル本文p.52の速度・シールド・エネルギー・全高・武装 |
-| [merc-rocket-tower/](merc-rocket-tower/README.md) | Mercロケットタワー。Scorpロケットタワーの外観を流用。CHUMとUNKPA、自給電源 |
+| [merc-rocket-tower/](merc-rocket-tower/README.md) | Mercロケットタワーの正面カード。濃紺の鉢状胴体、赤い首の帯、灰色の裾広がり台座、上部ロケットラック |
 | [scorp-popup-turret/](scorp-popup-turret/README.md) | 3-5の制御施設に接続された近距離機関銃砲台。外観は4勢力で共有。砲名は未確認 |
 | [sweep-turret/](sweep-turret/README.md) | 4勢力のスイープタレット機体。ポップアップの外観を流用しPOPPRを撃つ。建物 `sweep-turret` は撃たない |
 

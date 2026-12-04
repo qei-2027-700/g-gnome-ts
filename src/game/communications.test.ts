@@ -4,6 +4,7 @@ import {RadioMenu} from './communications.ts';
 import {orderReplies} from './content/radio-dialogue.ts';
 import {Simulation} from './simulation/simulation.ts';
 import {MISSION_3_3} from './content/missions/mission-3-3.ts';
+import {MISSION_2_3} from './content/missions/mission-2-3.ts';
 test('radio replies match accepted recipients once, through the real F1 command sequence',()=>{
  const s=new Simulation('Easy',MISSION_3_3),menu=new RadioMenu();menu.begin('all');s.selected='scorp-asv';s.units[2].alive=false;
  const input=menu.key('F1',s.mission.companions!)!;assert.equal(input.kind,'send');if(input.kind!=='send')return;s.sendAllyOrder(input.recipient,input.command);
@@ -30,6 +31,20 @@ test('first F1 selects all; first F2-F4 select mission roster members without is
   const menu=new RadioMenu();assert.deepEqual(menu.key(code,members),{kind:'select',recipient});assert.equal(menu.key(code,members,true),undefined);assert.deepEqual(menu.key('F5',members),{kind:'send',recipient,command:'follow'});
  }
  const replacement=members.map(m=>m.key==='F4'?{...m,personId:'wilkins',name:{ja:'ウィルキンス',en:'Wilkins'}}:m),menu=new RadioMenu();assert.deepEqual(menu.key('F4',replacement),{kind:'select',recipient:'wilkins'});
+});
+test('2-3 keeps Thane stationary and excludes him from all radio commands',()=>{
+ const sim=new Simulation('Easy',MISSION_2_3),menu=new RadioMenu(),members=sim.mission.companions!;
+ assert.deepEqual(sim.radioMembers.map(member=>member.personId),['kylie']);assert.deepEqual(orderReplies(members,['thane'],'follow'),[]);
+ assert.deepEqual(menu.key('F1',members),{kind:'select',recipient:'all'});
+ assert.equal(new RadioMenu().key('F3',members),undefined);
+ const follow=menu.key('F5',members)!;assert.equal(follow.kind,'send');if(follow.kind!=='send')return;
+ const result=sim.sendAllyOrder(follow.recipient,follow.command);assert.deepEqual(result.accepted,['kylie-sentry']);
+ const event=sim.events.find(e=>e.type==='ally-order')!;assert.deepEqual(orderReplies(members,event.recipients!,event.command!).map(reply=>reply.personId),['kylie']);
+ const noDirectOrder=sim.sendAllyOrder('thane','follow');assert.deepEqual(noDirectOrder.accepted,[]);
+ const thane=sim.soldiers.find(soldier=>soldier.personId==='thane')!,thanePosition={x:thane.x,z:thane.z},idle={forward:false,back:false,left:false,right:false,boost:false,stop:false,fire1:false,fire2:false};
+ assert.equal(thane.order,undefined);for(let i=0;i<60;i++)sim.tick(1/60,idle);assert.deepEqual({x:thane.x,z:thane.z},thanePosition);
+ sim.changeIff('5031');sim.units.find(unit=>unit.id==='kylie-sentry')!.iff='5031';sim.selected='person-thane';
+ assert.equal(sim.iffCommand('all'),false);assert.equal(sim.iffCommand('thane'),false);
 });
 test('target-directed F5 has a target-directed voice reply without dialogue subtitles',()=>{
  const replies=orderReplies(MISSION_3_3.companions!,['thane'],'follow','parked');assert.equal(replies.length,1);assert.equal(replies[0].line.ja,'了解。目標へ向かう。');assert.notEqual(replies[0].line.ja,orderReplies(MISSION_3_3.companions!,['thane'],'follow')[0].line.ja);

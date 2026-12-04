@@ -88,6 +88,7 @@
 #squadOrders {position:absolute;top:200px;right:24px;z-index:18;white-space:pre-line;font:12px/1.8 monospace;color:#b5efbe;background:#09160cc9;padding:8px 12px;pointer-events:none}
 
 #station[data-panel="completion"] > :not(#world):not(#overlay){visibility:hidden}
+#viewLabel,#squadOrders{display:none}
 #station[data-panel="completion"] #overlay{inset:0;padding:0;overflow:hidden;display:block;background:transparent;backdrop-filter:none;z-index:100;--door-closure:0}
 .mission-completion{position:absolute;inset:0;overflow:hidden;isolation:isolate;pointer-events:auto}
 .completion-label{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:96%;text-align:center;color:#63ff4d;font:bold clamp(25px,4.4vw,64px)/1.2 monospace;letter-spacing:.12em;text-shadow:2px 2px #09230a;z-index:1}

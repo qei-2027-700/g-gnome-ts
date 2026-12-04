@@ -7,10 +7,12 @@ import {MISSION_3_2} from './mission-3-2.ts';
 import {MISSION_3_4} from './mission-3-4.ts';
 import {MISSION_3_5} from './mission-3-5.ts';
 import {MISSION_2_2} from './mission-2-2.ts';
+import {MISSION_2_1} from './mission-2-1.ts';
 import {MISSION} from './mission-1-1.ts';
 import {MISSION_4_5} from './mission-4-5.ts';
 import {MISSION_4_3} from './mission-4-3.ts';
 import {MISSION_4_6} from './mission-4-6.ts';
+import {MISSION_2_3} from './mission-2-3.ts';
 
 test('2-2 reinforcement requires an existing defeated unit and bridge',()=>{
  const mission=structuredClone(MISSION_2_2);
@@ -18,6 +20,36 @@ test('2-2 reinforcement requires an existing defeated unit and bridge',()=>{
  const errors=validateMissions([mission]).join('\n');
  assert.ok(errors.includes('missing-sentry'));
  assert.ok(errors.includes('missing-bridge'));
+});
+test('2-3 can acquire an IFF disguise from its power plant',()=>{
+ assert.deepEqual(validateMissions([MISSION_2_3]),[]);
+ const mission=structuredClone(MISSION_2_3);
+ mission.facilityIffDisguise={...mission.facilityIffDisguise!,facilityId:'merc-latlon'};
+ assert.ok(validateMissions([mission]).some(error=>error.includes('missing acquisition facility: merc-latlon')));
+ const invalidDuration=structuredClone(MISSION_2_3);
+ invalidDuration.assaults![0]!.retaliateOnFacilityHitDuration=0;
+ assert.ok(validateMissions([invalidDuration]).some(error=>error.includes('facility retaliation duration')));
+ const missingRetaliationFacility=structuredClone(MISSION_2_3);
+ missingRetaliationFacility.assaults=[{...missingRetaliationFacility.assaults![0]!,retaliateOnFacilityHitOnly:true},...missingRetaliationFacility.assaults!.slice(1)];
+ assert.ok(validateMissions([missingRetaliationFacility]).some(error=>error.includes('no facility trigger')));
+});
+test('2-3 may require meeting Thane without making him a radio companion',()=>{
+ const mission=structuredClone(MISSION_2_3);mission.companions=mission.companions?.filter(member=>member.personId!=='thane');
+ assert.deepEqual(validateMissions([mission]),[]);
+});
+test('waypoint reinforcement triggers validate their waypoint, radius, required unit and spawn group',()=>{
+ const mission=structuredClone(MISSION_2_3);
+ mission.reinforcementTriggers=[{id:'invalid-wave',waypointId:99,range:0,requiresAliveUnitId:'missing-unit',units:[]}];
+ const errors=validateMissions([mission]).join('\n');
+ for(const expected of ['missing waypoint: 99','range must be positive','needs units','missing unit: missing-unit'])assert.ok(errors.includes(expected),expected);
+});
+test('2-1 sortie and companion sabotage require existing people, objectives and destinations',()=>{
+ const mission=structuredClone(MISSION_2_1);
+ mission.objectives=[{id:'missing-sortie',type:'eliminate-sortie',sortieId:'absent',label:{ja:'',en:''}}];
+ mission.infantrySorties=[{...mission.infantrySorties![0]!,boardingTargetId:'absent-tower',afterObjectiveIds:['absent-objective']}];
+ mission.companionSabotage={...mission.companionSabotage!,personId:'absent-person',facilityId:'absent-facility',range:0};
+ const errors=validateMissions([mission]).join('\n');
+ for(const expected of ['absent','absent-tower','absent-objective','missing companion','missing boardable facility','invalid waypoint, range or hold time'])assert.ok(errors.includes(expected),expected);
 });
 
 test('ion strike requires valid targets, radio cues and positive timing',()=>{
@@ -119,11 +151,11 @@ test('catalog validation reports broken references and duplicate identities toge
 });
 test('invalid authoring data cannot silently create an unfinishable mission',()=>{
  const mission=structuredClone(MISSION_3_3);
- mission.objectives=[{id:'board',type:'board-faction',faction:'scorp',personIds:['unknown'],label:{ja:'test',en:'test'}},{id:'lure',type:'lure',unitId:'unknown',label:{ja:'test',en:'test'}}];
+ mission.objectives=[{id:'board',type:'board-faction',faction:'scorp',personIds:['unknown'],label:{ja:'test',en:'test'}},{id:'meeting',type:'meet-person',personId:'unknown',range:0,label:{ja:'test',en:'test'}},{id:'lure',type:'lure',unitId:'unknown',label:{ja:'test',en:'test'}}];
  mission.lures=[{unitId:'unknown',weapon:'VISOM',hits:0}];
  mission.terrain.minZ=mission.terrain.maxZ;mission.units[0].x=NaN;mission.initialYaw=NaN;
  const errors=validateMissions([mission]).join('\n');
- for(const expected of ['missing person: unknown','missing unit: unknown','positive integer','terrain bounds','non-finite coordinates','initialYaw must be finite'])assert.ok(errors.includes(expected),expected);
+ for(const expected of ['missing person: unknown','missing infantry person: unknown','invalid meeting range','missing unit: unknown','positive integer','terrain bounds','non-finite coordinates','initialYaw must be finite'])assert.ok(errors.includes(expected),expected);
  mission.objectives=[];assert.ok(validateMissions([mission]).some(e=>e.includes('no objectives')));
  mission.completionEnabled=false;assert.ok(!validateMissions([mission]).some(e=>e.includes('no objectives')));
 });

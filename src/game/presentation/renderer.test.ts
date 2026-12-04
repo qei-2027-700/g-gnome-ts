@@ -10,6 +10,8 @@ import {MISSION} from '../content/mission-1-1.ts';
 import {MISSION_3_4} from '../content/missions/mission-3-4.ts';
 import {MISSION_1_5} from '../content/missions/mission-1-5.ts';
 import {MISSION_2_2} from '../content/missions/mission-2-2.ts';
+import {MISSION_2_3} from '../content/missions/mission-2-3.ts';
+import {MAP_2_3_POINTS} from '../content/missions/mission-2-3-map.ts';
 import {MISSION_4_3} from '../content/missions/mission-4-3.ts';
 import {terrainRivers} from '../content/missions/river.ts';
 import {MISSION_3_2} from '../content/missions/mission-3-2.ts';
@@ -598,7 +600,7 @@ test('Merc Assault supports boarding, all four weapon slots, camera changes and 
   assert.equal(weaponMountCount(unit.kind,'RUPP'),2);assert.notEqual(hologramSvg(unit.kind),hologramSvg('merc-sentry'));
   sim.fire(2);assert.equal(unit.slotAmmo[1],999);assert.equal(unit.slotAmmo[2],20);assert.equal(unit.slotAmmo[3],10);
   const shell=mercAssaultCockpitShellSvg();assert.ok(shell.includes('merc-assault.png'));assert.ok(shell.includes('maskUnits="userSpaceOnUse"'));
-  sim.eject('ground');assert.equal(sim.mounted,null);world.update(.016);assert.equal(world.renderError,null);
+  sim.eject();assert.equal(sim.mounted,null);assert.ok(sim.flight);world.mode=2;world.update(.016);assert.equal(world.renderError,null);assert.equal(world.soldierRigs.get('player')!.root.position.y,sim.flight!.altitude);assert.ok(world.camera.position.y>sim.flight!.altitude);
  }finally{engine.dispose();}
 });
 test('Babylon scene creates real terrain and three rigs; camera switches and retry rebuilds',()=>{
@@ -926,7 +928,7 @@ test('C rear view follows chassis steering from directly behind while upper-body
  const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4}),sim=new Simulation(),world=new World({} as HTMLCanvasElement,sim,engine);
  sim.human={...MISSION.vehicle};sim.board();world.mode=toggleCamera(world.mode,'rear');world.update(0);const rig=world.rigs.get(sim.mounted!.id)!;
  for(let i=0;i<60;i++){sim.tick(1/60,readInput(defaults(),new Set(['KeyW','ArrowRight']),false,true));world.update(1/60);}
- assert.ok(rig.root.rotation.y>0);assert.equal(rig.root.rotation.y,sim.mounted!.yaw);assert.ok(Math.abs(rig.torso.rotation.y)<1e-9);assert.ok(sim.player.x>0);assert.ok(Math.abs(world.camera.position.x-(sim.player.x-Math.sin(sim.yaw)*20))<1e-9);assert.ok(Math.abs(world.camera.position.z-(sim.player.z-Math.cos(sim.yaw)*20))<1e-9);
+ assert.ok(rig.root.rotation.y>0);assert.equal(rig.root.rotation.y,sim.mounted!.yaw);assert.ok(Math.abs(rig.torso.rotation.y)<1e-9);assert.ok(sim.player.x>0);assert.ok(Math.abs(world.camera.position.x-(sim.player.x-Math.sin(sim.yaw)*24))<1e-9);assert.ok(Math.abs(world.camera.position.z-(sim.player.z-Math.cos(sim.yaw)*24))<1e-9);
  engine.dispose();
 });
 
@@ -934,9 +936,17 @@ test('C rear view stays directly behind the walking player while turning and adv
  const {readInput}=await import('../input.ts'),{defaults}=await import('../settings.ts'),{toggleCamera}=await import('./camera-mode.ts');
  const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4}),sim=new Simulation(),world=new World({} as HTMLCanvasElement,sim,engine);world.mode=toggleCamera(world.mode,'rear');
  for(let i=0;i<30;i++){sim.tick(1/60,readInput(defaults(),new Set(['KeyW','ArrowRight'])));world.update(1/60);
-  assert.ok(Math.abs(world.camera.position.x-(sim.player.x-Math.sin(sim.yaw)*6.25))<1e-9);assert.ok(Math.abs(world.camera.position.z-(sim.player.z-Math.cos(sim.yaw)*6.25))<1e-9);
+  assert.ok(Math.abs(world.camera.position.x-(sim.player.x-Math.sin(sim.yaw)*7.5))<1e-9);assert.ok(Math.abs(world.camera.position.z-(sim.player.z-Math.cos(sim.yaw)*7.5))<1e-9);
  }
  assert.ok(sim.humanYaw>0);engine.dispose();
+});
+
+test('C rear view scales mission-specific distance without changing its height or target offset',async()=>{
+ const {MISSION_3_3}=await import('../content/missions/mission-3-3.ts');
+ const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4}),sim=new Simulation('Easy',MISSION_3_3),world=new World({} as HTMLCanvasElement,sim,engine);world.mode=2;world.update(0);
+ const altitude=sim.mounted!.hoverHeight;
+ assert.ok(Math.abs(Math.hypot(world.camera.position.x-sim.player.x,world.camera.position.z-sim.player.z)-36)<1e-9);
+ assert.equal(world.camera.position.y,altitude+11);assert.equal(world.camera.getTarget().y,altitude+10);engine.dispose();
 });
 
 test('selected-vehicle boarding hides only the identified driver body, then F6 restores the same rendered person',async()=>{
@@ -958,6 +968,29 @@ test('rocket tower reference model has a green faceted body, metal canopy, ochre
  engine.dispose();
 });
 
+test('Merc rocket tower has its own flared pedestal, blue head and rotating eight-port rack',async()=>{
+ const {MERC_ROCKET_TOWER_PALETTE}=await import('../content/vehicles.ts');
+ const {MERC_ROCKET_TOWER_PORTS}=await import('../content/vehicle-shapes.ts');
+ const {hologramSvg}=await import('./hologram.ts');
+ const sim=new Simulation();sim.units=[makeUnit('merc-rocket-reference','merc-rocket-tower',0,20)];
+ const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4}),world=new World({} as HTMLCanvasElement,sim,engine),rig=world.rigs.get('merc-rocket-reference')!;world.update(0);
+ const meshes=rig.root.getChildMeshes(),pedestal=meshes.find(mesh=>mesh.name==='merc-rocket-pedestal')!,bowl=meshes.find(mesh=>mesh.name==='merc-rocket-bowl')!;
+ const ports=meshes.filter(mesh=>mesh.name==='merc-rocket-port');
+ assert.ok(pedestal&&bowl);assert.equal(ports.length,8);assert.equal(meshes.filter(mesh=>mesh.name==='merc-rocket-port-rim').length,8);
+ assert.equal(meshes.some(mesh=>['tower-column','tower-support-strut','tower-metal-canopy','tower-rocket-port'].includes(mesh.name)),false);
+ assert.equal(pedestal.material instanceof StandardMaterial?pedestal.material.diffuseColor.toHexString():null,MERC_ROCKET_TOWER_PALETTE.metal.toUpperCase());
+ assert.equal(bowl.material instanceof StandardMaterial?bowl.material.diffuseColor.toHexString():null,MERC_ROCKET_TOWER_PALETTE.navy.toUpperCase());
+ for(const [index,point] of MERC_ROCKET_TOWER_PORTS.entries()){
+  const port=ports[index]!;assert.equal(port.position.x,point.x);assert.equal(port.position.y,point.y-sim.units[0]!.spec.height*.6);
+  assert.equal(port.position.z,point.z+.035);assert.equal(port.metadata.bodyPart,point.x<0?'leftWeapon':'rightWeapon');
+ }
+ const pedestalBefore=pedestal.computeWorldMatrix(true).clone(),bowlBefore=bowl.computeWorldMatrix(true).clone();
+ sim.units[0]!.aim=.7;world.update(.01);
+ assert.equal(rig.root.rotation.y,0);assert.equal(rig.torso.rotation.y,.7);assert.ok(pedestal.computeWorldMatrix(true).equals(pedestalBefore));assert.ok(!bowl.computeWorldMatrix(true).equals(bowlBefore));
+ assert.notEqual(hologramSvg('merc-rocket-tower'),hologramSvg('scorp-rocket-tower'));
+ engine.dispose();
+});
+
 test('darken rocket tower is a gold flared tower whose port block faces the placed yaw',async()=>{
  const {DARKEN_ROCKET_PALETTE}=await import('../content/vehicles.ts');const {hologramSvg}=await import('./hologram.ts');
  const sim=new Simulation();sim.units=[makeUnit('darken-rocket-reference','darken-rocket-tower',0,20)];
@@ -971,12 +1004,11 @@ test('darken rocket tower is a gold flared tower whose port block faces the plac
  engine.dispose();
 });
 
-test('reused Merc ASV, Merc rocket, pop-up and sweep meshes keep the donor silhouettes',async()=>{
+test('reused Merc ASV, pop-up and sweep meshes keep the donor silhouettes',async()=>{
  const {hologramSvg}=await import('./hologram.ts');
  const sim=new Simulation();
  sim.units=[
   makeUnit('merc-asv','merc-asv',0,0),
-  makeUnit('merc-rocket','merc-rocket-tower',20,0),
   makeUnit('union-popup','union-popup-turret',40,0),
   makeUnit('union-sweep','union-sweep-turret',60,0),
  ];
@@ -986,12 +1018,9 @@ test('reused Merc ASV, Merc rocket, pop-up and sweep meshes keep the donor silho
   const meshes=(id:string)=>world.rigs.get(id)!.root.getChildMeshes();
   assert.ok(meshes('merc-asv').some(mesh=>mesh.name==='track-belt'));
   assert.equal(meshes('merc-asv').some(mesh=>mesh.name.startsWith('darken asv')),false);
-  assert.equal(meshes('merc-rocket').filter(mesh=>mesh.name==='tower-rocket-port').length,8);
-  assert.equal(meshes('merc-rocket').some(mesh=>mesh.name.startsWith('darken-rocket')),false);
   assert.equal(meshes('union-popup').filter(mesh=>mesh.name==='popup-turret-gun').length,1);
   assert.equal(meshes('union-sweep').filter(mesh=>mesh.name==='popup-turret-gun').length,2);
   assert.equal(meshes('union-sweep').some(mesh=>mesh.name==='tower-column'),false);
-  assert.equal(hologramSvg('merc-rocket-tower'),hologramSvg('scorp-rocket-tower'));
   assert.equal(hologramSvg('union-popup-turret'),hologramSvg('scorp-popup-turret'));
   assert.notEqual(hologramSvg('union-sweep-turret'),hologramSvg('scorp-popup-turret'));
  }finally{engine.dispose();}
@@ -1937,6 +1966,30 @@ test('2-2 projects the original map and renders two rivers in a snowfield',async
   assert.ok(world.scene.getMeshByName('2-2-slope-1'));
   assert.ok(world.scene.getMaterialByName('snow'));
   assert.ok(missionMapObjectives(sim,'ja').includes('MercのLatlon通信基地を破壊'));
+ }finally{engine.dispose();}
+});
+
+test('2-3 projects its map and renders sunny snow with ridge meshes on their blocked footprints',async()=>{
+ const {projectMapImagePoint}=await import('./mission-map.ts');
+ const preview=MISSION_2_3.briefingPresentation!.mapPreview!,start=projectMapImagePoint(preview,MAP_2_3_POINTS.start)!;
+ assert.ok(Math.abs(start.x-(245-18)/404)<1e-9&&Math.abs(start.y-(88-35)/409)<1e-9);
+ const engine=new NullEngine({renderWidth:800,renderHeight:600,textureSize:512,deterministicLockstep:true,lockstepMaxSteps:4});
+ try{
+  const sim=new Simulation('Easy',MISSION_2_3),world=new World({} as HTMLCanvasElement,sim,engine);
+  assert.ok(world.scene.getMaterialByName('snow')?.getActiveTextures().length);
+  assert.equal(world.scene.getMeshByName('storm-cloud-dome'),null);
+  assert.equal(world.scene.getLightByName('sun')!.intensity,1.1);
+  assert.equal(world.scene.meshes.filter(mesh=>mesh.name.startsWith('2-3-ridge-')).length,MISSION_2_3.terrain.cliffs!.length);
+  for(const cliff of [MISSION_2_3.terrain.cliffs![0]!,MISSION_2_3.terrain.cliffs!.at(-1)!]){
+   const mesh=world.scene.getMeshByName(cliff.id)!,vertices=mesh.getVerticesData('position')!;
+   const bottom=new Set<string>();
+   for(let i=0;i<vertices.length;i+=3)if(vertices[i+1]!<0)bottom.add(`${vertices[i]},${vertices[i+2]}`);
+   assert.deepEqual([...bottom].sort(),[
+    `${-cliff.width/2},${-cliff.depth/2}`,`${-cliff.width/2},${cliff.depth/2}`,
+    `${cliff.width/2},${-cliff.depth/2}`,`${cliff.width/2},${cliff.depth/2}`,
+   ].sort());
+   assert.equal(mesh.position.x,cliff.x);assert.equal(mesh.position.z,cliff.z);
+  }
  }finally{engine.dispose();}
 });
 

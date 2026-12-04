@@ -6,7 +6,7 @@ import {KEYBOARD_AIM_RAMP} from './movement.ts';
 import {MISSION} from '../content/mission-1-1.ts';
 import {DEFAULT_MISSION} from '../content/missions/index.ts';
 import {UNION_ROCKET_WEAK_HOMING_SCALE,VEHICLES} from '../content/vehicles.ts';
-import {DARKEN_ROCKET_TOWER_PORTS,SCORP_ROCKET_TOWER_PORTS} from '../content/vehicle-shapes.ts';
+import {DARKEN_ROCKET_TOWER_PORTS,MERC_ROCKET_TOWER_PORTS,SCORP_ROCKET_TOWER_PORTS} from '../content/vehicle-shapes.ts';
 import {validateSettings,defaults} from '../settings.ts';
 const idle:Input={forward:false,back:false,left:false,right:false,boost:false,stop:false,fire1:false,fire2:false};
 const step=(s:Simulation,seconds:number,input:Partial<Input>={})=>{for(let i=0;i<seconds*60;i++)s.tick(1/60,{...idle,...input});};
@@ -416,6 +416,18 @@ test('darken rocket tower launches from the face ports using placement yaw',()=>
   assert.ok(Math.abs(shot.z-(tower.z-Math.sin(tower.yaw)*port.x+Math.cos(tower.yaw)*port.z))<1e-8);
  };
  at(DARKEN_ROCKET_TOWER_PORTS[0]!,first);at(DARKEN_ROCKET_TOWER_PORTS[1]!,second);
+});
+
+test('Merc rocket tower launches from its own upper rack along the aiming direction',()=>{
+ const tower=makeUnit('merc-ports','merc-rocket-tower',10,20,true);tower.yaw=.4;tower.aim=1.2;
+ const s=new Simulation();s.units=[tower];
+ const first=s.fireMissile(tower,'CHUM'),second=s.fireMissile(tower,'UNKPA');
+ const at=(port:{x:number;y:number;z:number},shot:{x:number;y:number;z:number})=>{
+  assert.ok(Math.abs(shot.x-(tower.x+Math.cos(tower.aim)*port.x+Math.sin(tower.aim)*port.z))<1e-8);
+  assert.ok(Math.abs(shot.y-(tower.hoverHeight+port.y))<1e-8);
+  assert.ok(Math.abs(shot.z-(tower.z-Math.sin(tower.aim)*port.x+Math.cos(tower.aim)*port.z))<1e-8);
+ };
+ at(MERC_ROCKET_TOWER_PORTS[0]!,first);at(MERC_ROCKET_TOWER_PORTS[1]!,second);
 });
 
 test('Merc AIP AI makes a slow bounded turn toward a side target while Union AIP keeps its original response',()=>{

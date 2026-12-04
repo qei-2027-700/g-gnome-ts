@@ -65,6 +65,15 @@ export const SCORP_TOWER_PALETTE={
   metal:'#8c9390',
   ochre:'#b18138'
 } as const;
+// Approximate colors from the low-resolution Merc Rocket Tower reference card.
+export const MERC_ROCKET_TOWER_PALETTE={
+  navy:'#28365e',
+  blue:'#40568a',
+  metal:'#858782',
+  pale:'#b2b1aa',
+  red:'#a43b3b',
+  dark:'#171b25'
+} as const;
 // Front card of the Darken rocket tower. Gold, gray and the blue base panel are sampled from that still.
 export const DARKEN_ROCKET_PALETTE={
   gold:'#a56a34',
@@ -179,7 +188,7 @@ const BASE_VEHICLES = {
     drive:{idle:72,rev:52,harmonic:2.5,filter:320,volume:.035,wave:'triangle'}
   },
   'merc-sentry': {
-    ejectionSeat:false,
+    ejectionSeat:true,
     name:'Merc Sentry HAWC',
     jp:'メルク軍 セントリー ホーク',
     faction:'merc',
@@ -211,7 +220,7 @@ const BASE_VEHICLES = {
     drive:{idle:110,rev:90,harmonic:2,filter:450,volume:.032,wave:'sine'}
   },
   'merc-tactical': {
-    ejectionSeat:false,
+    ejectionSeat:true,
     name:'Merc Tactical Defense HAWC',
     jp:'メルク軍 タクティカル ディフェンス ホーク',
     faction:'merc',
@@ -222,7 +231,7 @@ const BASE_VEHICLES = {
     height:9.5,
     passengerCapacity:0,
     color:MERC_TACTICAL_PALETTE.white,
-    // Manual p.51 Minotaur: two DASY at 300 each, two SAG5T racks at 40 each, one RAID. No auto-eject.
+    // Manual p.51 Minotaur: two DASY at 300 each, two SAG5T racks at 40 each, one RAID.
     // DASY is one slot with mount count 2, so the shared counter is 600. The two SAG5T slots split 80 into 40 and 40.
     weapons:[
       'DASY',
@@ -249,7 +258,7 @@ const BASE_VEHICLES = {
   },
   // Manual p.52: Venom's speed/shield/energy/height and standard armament. External geometry, armor, articulation and AI are provisional.
   'merc-assault':{
-    ejectionSeat:false,
+    ejectionSeat:true,
     name:'Merc Heavy Assault HAWC',
     jp:'メルク軍 アサルト ホーク',
     faction:'merc',
@@ -429,7 +438,7 @@ const BASE_VEHICLES = {
   // Manual p.53: Razor hovercraft. Hover gap, armor and AI remain provisional.
   // Manual p.51: WidowMaker. Armor and geometry remain provisional.
   'merc-cruiser':{
-    ejectionSeat:false,
+    ejectionSeat:true,
     name:'Merc Cruiser HAWC (WidowMaker)',
     jp:'メルク軍 ホーク クルーザー',
     faction:'merc',
@@ -499,7 +508,7 @@ const BASE_VEHICLES = {
     category:'hovercraft',
     // Provisional cruise. Darken and Scorp AIP inherit it. The original altitude is unconfirmed.
     hoverHeight:1.8,
-    ejectionSeat:false,
+    ejectionSeat:true,
     name:'Merc Airborne Insurgence Platform (Razor)',
     jp:'メルク軍 エアボーンインサージェンスプラットフォーム',
     faction:'merc',
@@ -716,16 +725,17 @@ export const VEHICLES={...BASE_VEHICLES,
   gait:{stride:8.5,lift:.2,lean:0,bounce:.04},
   drive:{idle:48,rev:32,harmonic:2.2,filter:220,volume:.04,wave:'triangle'}
  },
- // Manual p.52 (Legionnaire): 90 km/h, shield 25, energy 1200, height 4.1 m, one CHUM (40) and one zWASP (500). No ejection seat.
+ // Manual p.52 (Legionnaire): 90 km/h, shield 25, energy 1200, height 4.1 m, one CHUM (40) and one zWASP (500).
  // Mass 12 t has no field. Armor 100 and three passenger seats stay the Union ASV provisional values.
  // The mesh is the Union ASV hull tinted #727c8c. Height lifts the torso (height*0.6) and does not rescale that hull.
- 'merc-asv':{...BASE_VEHICLES['union-asv'],ejectionSeat:false,name:'Merc ASV',jp:'メルク軍 アーマードサポートビークル',faction:'merc',speed:90,shield:25,energy:1200,height:4.1,color:'#727c8c',
+ 'merc-asv':{...BASE_VEHICLES['union-asv'],ejectionSeat:true,name:'Merc ASV',jp:'メルク軍 アーマードサポートビークル',faction:'merc',speed:90,shield:25,energy:1200,height:4.1,color:'#727c8c',
   weapons:['CHUM','zWASP'],initialAmmo:{CHUM:40,zWASP:500}},
- // Manual p.54: a combination of CHUM and UNKPA, with a self-contained power supply. Round counts are not printed.
- // Ammo 50/50, shield 120, armor 360, energy 1200, height 12 and volley 2 stay provisional. The mesh and ports are the Scorp rocket tower.
- // The Scorp tower's UNKPA homing scale is not copied.
- 'merc-rocket-tower':{...BASE_VEHICLES['scorp-rocket-tower'],name:'Merc Rocket Tower',jp:'メルク軍 ロケットタワー',faction:'merc',color:'#727c8c',
-  weapons:['CHUM','UNKPA'],initialAmmo:{CHUM:50,UNKPA:50},missileHomingScale:{}},
+ // Manual p.54: CHUM and UNKPA with a self-contained power supply. The card shows a blue bowl, flared gray pedestal and one upper rack.
+ // Tube count and depth are unclear; the eight visible ports, dimensions and silhouette proportions are provisional.
+ // Ammo 50/50, shield 120, armor 360, energy 1200, height 12 and volley 2 stay provisional. The Scorp tower's UNKPA homing scale is not copied.
+ 'merc-rocket-tower':{...BASE_VEHICLES['scorp-rocket-tower'],ejectionSeat:true,name:'Merc Rocket Tower',jp:'メルク軍 ロケットタワー',faction:'merc',color:'#727c8c',
+  weapons:['CHUM','UNKPA'],initialAmmo:{CHUM:50,UNKPA:50},missileHomingScale:{},
+  shape:{hull:{w:4.8,h:8.4,d:4.6,y:-2.2,z:0},cockpit:{w:5.4,h:3,d:4.5,y:2,z:0},weapon:{w:1.55,h:1.7,d:.9,x:1,y:3.8,z:2.05},legX:1.5,support:{w:1.8,h:5.4,d:3.2,y:2.7,z:0}}},
  // The manual does not name the pop-up gun. These reuse the Scorp turret mesh and its unconfirmed TCREAP 300.
  'union-popup-turret':{...BASE_VEHICLES['scorp-popup-turret'],name:'Union Pop-up Turret',jp:'ユニオン軍 ポップアップタレット',faction:'union',color:'#aeb2ae'},
  'darken-popup-turret':{...BASE_VEHICLES['scorp-popup-turret'],name:'Darken Pop-up Turret',jp:'ダーケン軍 ポップアップタレット',faction:'darken',color:'#a6522b'},

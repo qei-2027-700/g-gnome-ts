@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Simulation,makeUnit,distance,CONFUSED_RETALIATION_SECONDS,type Input} from './simulation.ts';
 import {MISSION_3_3} from '../content/missions/mission-3-3.ts';
+import {MISSION_3_4} from '../content/missions/mission-3-4.ts';
 import {MISSION_4_2} from '../content/missions/mission-4-2.ts';
 import {DEFAULT_MISSION} from '../content/missions/index.ts';
 import type {VehicleKind} from '../content/vehicles.ts';
@@ -69,6 +70,28 @@ test('matching IFF damage draws a short confused return without a chase',()=>{
  tick(s,1.2);
  assert.ok(!s.events.some(event=>event.type==='shot'&&event.unit===enemy));
  assert.ok(Math.hypot(enemy.x-home.x,enemy.z-home.z)<1);
+});
+test('3-4 original allies never retaliate against the player or each other, even with different IFFs',()=>{
+ const mission=structuredClone(MISSION_3_4);mission.units.push(...mission.rendezvous!.units);
+ const s=new Simulation('Easy',mission),own=s.mounted!,thane=s.units.find(unit=>unit.personId==='thane')!,kylie=s.units.find(unit=>unit.personId==='kylie')!;
+ s.damage(thane,2,'hull',undefined,own,'RAID');assert.equal(thane.aggressorId,null);
+ assert.ok(s.changeIff('3317'));assert.notEqual(s.iff,thane.iff);
+ s.damage(thane,2,'hull',undefined,own,'RAID');assert.equal(thane.aggressorId,null);
+ s.damage(thane,2,'hull',undefined,kylie,'RAID');assert.equal(thane.aggressorId,null);
+ s.damage(kylie,2,'hull',undefined,own,'RAID');assert.equal(kylie.aggressorId,null);
+ tick(s,.1);assert.ok(!s.events.some(event=>event.type==='shot'&&(event.unit===thane||event.unit===kylie)));
+});
+test('3-4 Sheridan on foot does not shoot the disguised player after being hit',()=>{
+ const mission=structuredClone(MISSION_3_4);mission.units.push(...mission.rendezvous!.units);
+ const s=new Simulation('Easy',mission),own=s.mounted!,asv=s.units.find(unit=>unit.personId==='sheridan')!;
+ const sheridan=s.forceEject(asv,'boarding')!;s.units=[own];s.facilities=[];s.mission.terrain.peaks=[];s.mission.terrain.cliffs=[];s.mission.rocks=[];
+ sheridan.x=own.x+25;sheridan.z=own.z;sheridan.cooldown=0;sheridan.flight=null;
+ assert.ok(s.changeIff('3317'));assert.notEqual(sheridan.iff,s.iff);
+ s.damageSoldier(sheridan,1,{x:sheridan.x,y:1,z:sheridan.z},own);
+ assert.equal(sheridan.aggressorId,null);
+ tick(s,2);
+ assert.ok(!s.events.some(event=>event.type==='shot'&&event.soldier===sheridan));
+ assert.equal(own.shield,own.spec.shield);
 });
 test('different IFF triggers retaliation even between vehicles of the same faction',()=>{
  const {s,enemy}=setup(),attacker=makeUnit('other-scorp','scorp-sentry',0,270,true);

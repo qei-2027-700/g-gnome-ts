@@ -33,7 +33,7 @@
 | `bgm-sneaking-in` | Track 07: Sneaking In（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長92.011秒・3-4では出撃時からファイル全体をループ（原作位置は未確認） | [動画](https://www.youtube.com/watch?v=mziZW_QQPJI) |
 | `bgm-rescuing-kylie` | Track 09: Rescuing Kylie（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長125.333秒・4-5では出撃時からファイル全体をループ（原作位置は未確認） | [動画](https://www.youtube.com/watch?v=FB664mAqM28) |
 | `bgm-sheridan` | Track 11: Sheridan（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長121.173秒・3-5では出撃時からファイル全体をループ（原作位置は未確認） | [動画](https://www.youtube.com/watch?v=ckEY6gEo_2A) |
-| `bgm-merc-ambush` | Track 13: Merc Ambush（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長55.168秒・用途未指定 | [動画](https://www.youtube.com/watch?v=1JM8Vrm8TX8) |
+| `bgm-merc-ambush` | Track 13: Merc Ambush（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長55.168秒・2-1で最初の敵TD HAWC検知後に再生 | [動画](https://www.youtube.com/watch?v=1JM8Vrm8TX8) |
 | `bgm-undercover-operations` | Track 14: Undercover Operations（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長110.827秒・用途未指定 | [動画](https://www.youtube.com/watch?v=TxUlQ-EEK1o) |
 | `bgm-betrayal` | Track 16: Betrayal（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長201.301秒・1-4では出撃時からファイル全体をループ（原作位置は未確認） | [動画](https://www.youtube.com/watch?v=uWpTUXuLG_g) |
 | `bgm-defeated` | Track 18: Defeated（投稿動画の表記） | 投稿動画の番号。原作CDは未照合 | MP3全長26.958秒・3-5ではイオン砲アナウンスの2秒前からファイル全体をループ（原作位置は未確認） | [動画](https://www.youtube.com/watch?v=4XJIibD6gr8) |
@@ -67,7 +67,9 @@
 | --- | --- | --- | --- | --- |
 | 1-1・開始 | ミッション開始時 | `bgm-mission-1-1-start` | 未確認 | 曲と開始場面はユーザー指定。フェード・ループ・戦闘曲への切り替え方法は未確認 |
 | 1-1・敵Sentry HAWCとの戦闘 | Merc Sentry HAWCがプレイヤーを初めて視認したとき | `bgm-mission-1-1-sentry-combat` | 未確認 | 切替条件と音源を配置済み。フェード・ループ・終了条件は未確認 |
-| Merc領域 | 未確認 | `bgm-merc-region` | 未確認 | 曲の対応はユーザー指定。4-3では北の橋を渡り切ったあとに再生する。2026-11-18の仮2-1への接続は未実装。[仮の2-1](../missions/mission-2-1.md) |
+| Merc領域 | 2-1の開始時 | `bgm-merc-region` | 敵TD HAWCの検知 | ユーザー指定。4-3では北の橋を渡り切ったあとにも再生する。[2-1](../missions/mission-2-1.md) |
+| 2-1・敵機との遭遇 | 最初の敵Merc TD HAWCを検知 | `bgm-merc-ambush` | 第2ウェイポイント到達 | 「眼前に見えたら」という指定に対し、実装は検知イベントを使う。視界に入る瞬間との一致は未確認 |
+| 2-1・Merc施設エリア | 第2ウェイポイント到達 | `bgm-fighting-on-the-tundra` | 任務終了 | 電力プラント、武器庫、ロケットタワーの近く。全長ループは仮設定 |
 | Scorp領域 | 未確認 | `bgm-scorp-region` | 未確認 | 曲の対応はユーザー指定。音源は配置済みで、任務へは未接続。3-3専用曲との関係は未確認 |
 | 3-3・任務開始 | 任務の進行時間が3秒に達したとき | `bgm-mission-3-3` | 敵Scorp ASVへ操縦者として搭乗したときにUnion Marchへ切り替え | ユーザー指定。ファイル全体をループし、切り替え時は前曲を止めて新曲を先頭から再生 |
 | 3-3・敵Scorp ASV搭乗後 | 対象機`scorp-asv`へプレイヤーが操縦者として搭乗 | `bgm-union-march` | 任務の中断・終了で停止 | ユーザー指定の曲。ファイル全体をループし、再搭乗では再生位置を維持 |
@@ -223,7 +225,7 @@ Merc Sentry HAWKがプレイヤーを初めて視認した時点で開始曲か�
 - 出典：[ユーザー指定動画](https://www.youtube.com/watch?v=8I_7gl0ar3M&list=PLCC2B142A186B59C9&index=4)。再生リストは付けず、この動画1本を補助スクリプトでMP3にした
 - 検査値：MP3、48kHz、ステレオ、全長85.333秒、2,660,060バイト。FFmpegで全体のデコードに成功
 - SHA-256：`0c5f3d6eaa8186133110e250f4702df46476d54858c1a13e4f3863b8774907e8`
-- 再生条件：4-3で、北の橋 `war-north-bridge` を渡り切ったあとに一度切り替える。出撃時の曲は Barren Landscape。2026-11-18のユーザー指定では、原作2-1とは別の仮任務で、Merc Tactical Defense HAWCにキリーと乗り込むだけの場面のBGMにもする。その仮任務への接続は未実装。ユーザーはこの曲をMercの戦闘曲と呼んだ。正式曲名、原作のループ位置、開始の待ち時間は未確認。[メモ](../missions/mission-2-1.md)
+- 再生条件：2-1は出撃直後、4-3は北の橋 `war-north-bridge` を渡り切ったあとに一度切り替える。ユーザーはこの曲をMercの戦闘曲と呼んだ。正式曲名と原作のループ位置は未確認。[2-1](../missions/mission-2-1.md)
 - 検証ログ：`.artifacts/merc-region-20261118/`。形式・全長・デコードの確認であり、ブラウザ再生や聴感の確認ではない
 
 ## 配置済みのScorp領域曲（2026-11-18）
@@ -239,7 +241,7 @@ Merc Sentry HAWKがプレイヤーを初めて視認した時点で開始曲か�
 
 ## 未配置曲の前半（2026-11-18）
 
-ユーザー指定により、同じ再生リストで未配置だった11曲のうち、曲番の若い6曲を取得した。投稿動画の題を仮名にし、原作の正式曲名や再生場面にはしていない。Sheridan は 3-5 の出撃曲、Barren Landscape は 4-3 の出撃曲、Sneaking In は 3-4 の出撃曲、Infiltrating Darken Territory は 4-4 の出撃曲と 4-5 のウェイポイント1到達後、Rescuing Kylie は 4-5 の出撃曲として接続した。Merc Ambush は任務へ未接続。検査ログは `.artifacts/bgm-half-20261118/`。形式・全長・デコードの確認であり、ブラウザ再生や聴感の確認ではない。
+ユーザー指定により、同じ再生リストで未配置だった11曲のうち、曲番の若い6曲を取得した。投稿動画の題を仮名にし、原作の正式曲名にはしていない。Sheridan は 3-5 の出撃曲、Barren Landscape は 4-3 の出撃曲、Sneaking In は 3-4 の出撃曲、Infiltrating Darken Territory は 4-4 の出撃曲と 4-5 のウェイポイント1到達後、Rescuing Kylie は 4-5 の出撃曲、Merc Ambush は 2-1 の敵機検知後に接続した。検査ログは `.artifacts/bgm-half-20261118/`。形式・全長・デコードの確認であり、ブラウザ再生や聴感の確認ではない。
 
 | 曲ID | 配置先 | 全長 | バイト数 | SHA-256 |
 | --- | --- | --- | ---: | --- |

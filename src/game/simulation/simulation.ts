@@ -2,7 +2,7 @@ import {MANUAL_AIM,manualAimFor,keyboardAimScale,isHawc,canFlyAcrossRiver,aiTurn
 export {accelerateSpeed} from './movement.ts';
 import {makeFacilities,isFacility,facilityDistance,facilityExit,entryAllowed,type Facility} from './facilities.ts';
 export {isFacility} from './facilities.ts';
-import {VEHICLE_SHAPES,FACILITY_WRECK,MERC_TACTICAL_RAID_MUZZLE,SCORP_TACTICAL_RAID_MUZZLES,SCORP_ROCKET_TOWER_PORTS,DARKEN_ROCKET_TOWER_PORTS} from '../content/vehicle-shapes.ts';
+import {VEHICLE_SHAPES,FACILITY_WRECK,MERC_TACTICAL_RAID_MUZZLE,SCORP_TACTICAL_RAID_MUZZLES,SCORP_ROCKET_TOWER_PORTS,MERC_ROCKET_TOWER_PORTS,DARKEN_ROCKET_TOWER_PORTS} from '../content/vehicle-shapes.ts';
 import {allyRoute} from './ally-navigation.ts';
 import {sweptCircle,crossesBuilding,buildingContact,buildingMotionContact,rotatedBuildingMotionContact,circleMotionContact,peakFootprint,peakMotionContact,peakSegmentContact,somePeakNearSegment,rockSegmentContact,deckAltitude,ROCK_COVER_MARGIN} from './battlefield.ts';
 import {riverFrameAtZ,riverStripBoxes,terrainRivers} from '../content/missions/river.ts';
@@ -18,11 +18,12 @@ import {steerMissile,homeMissile} from './guided-flight.ts';
 import {isLaser,isMissile,laserRange,laserDamage} from './weapons.ts';
 import {type Difficulty} from '../settings.ts';
 export type Vec = {x:number;z:number};
-type MovementObstacle=Vec&{width:number;depth:number;yaw?:number};
+type MovementObstacle=Vec&{width:number;depth:number;yaw?:number;barrierId?:string};
 export type Unit = Vec & {id:string;hoverHeight:number;hoverDisabled:boolean;passengers:string[];iff:string;kind:VehicleKind;spec:VehicleSpec;personId?:string;order:AllyOrder|null;aggressorId:string|null;aggressorUntil:number;ammunition:Partial<Record<VehicleWeapon,number>>;readonly slotAmmo:(number|undefined)[];yaw:number;aim:number;aimPitch:number;speed:number;shield:number;armor:number;energy:number;ammo:number;laserCharge:number;pilot:boolean;alive:boolean;cooldown:number;slotCooldown:number[];alert:boolean;phase:number;lastHit:number;attackCycle:number;lureHits:number;lured:boolean;parts:PartState};
 export type CombatTarget=Unit|Soldier;
 export type SelectionTarget=CombatTarget|Facility;
 export const isVehicle=(target:SelectionTarget):target is Unit=>'spec' in target;
+const singleSeatHawk=(kind:VehicleKind)=>kind.endsWith('-tactical')||kind.endsWith('-sentry');
 export const targetHeight=(target:SelectionTarget)=>isFacility(target)?target.height*.5:isVehicle(target)?target.hoverHeight+target.spec.height*.55:(target.flight?.altitude??target.ground??0)+(target.prone?.45:1);
 export const targetName=(target:SelectionTarget,companions:MissionDefinition['companions']=[],locale:'ja'|'en'='ja',personNames:MissionDefinition['personNames']={})=>{
  if(isFacility(target))return target.name;if(isVehicle(target))return target.spec.name;
@@ -33,8 +34,9 @@ export const targetName=(target:SelectionTarget,companions:MissionDefinition['co
 export type Input = {forward:boolean;back:boolean;left:boolean;right:boolean;boost:boolean;stop:boolean;fire1:boolean;fire2:boolean;fire3?:boolean;fire4?:boolean;lookUp?:boolean;lookDown?:boolean;center?:boolean;swivel?:boolean};
 export type Point3 = Vec & {y:number};
 export type Missile = Point3 & {id:number;owner:string;weapon:MissileWeapon|'GASHR'|'EGGER'|'PRIF44'|LaserWeapon|MachineGun;playerOwned?:boolean;homingScale?:number;homingTargetId?:string;aiGuidance?:{point:Point3;offset:Point3;refreshAt:number};vx:number;vy:number;vz:number;damage:number;infantryDamage?:number;facilityDamage?:number;radius:number;life:number;fresh?:boolean};
-export type GameEvent = {type:'supply'|'air-support'|'ion-lock'|'bridge-raised'|'enemy-detected'|'enemy-engaged'|'minefield-found'|'occupied-contact'|'vehicle-contact'|'mission-radio'|'mine'|'ally-order'|'ally-order-complete'|'lured'|'guidance-end'|'pilot-eject'|'soldier-hit'|'soldier-death'|'stop'|'center'|'target-select'|'laser-ready'|'foot-ready'|'target'|'impact'|'board'|'shot'|'hit'|'facility-hit'|'destroy'|'waypoint'|'win'|'lose'|'boost'|'eject'|'warning';text?:string;minefieldId?:string;faction?:Faction;radioId?:string;otherUnitId?:string;unit?:Unit;from?:Vec&{y?:number};to?:Vec&{y?:number};weapon?:string;projectileId?:number;position?:Point3;part?:BodyPart;soldier?:Soldier;facility?:Facility;launch?:boolean;ejection?:'gas'|'destruction';command?:AllyCommand;recipients?:string[];targetId?:string};
+export type GameEvent = {type:'supply'|'air-support'|'ion-lock'|'bridge-raised'|'enemy-detected'|'enemy-engaged'|'minefield-found'|'occupied-contact'|'vehicle-contact'|'barrier-contact'|'mission-radio'|'mine'|'ally-order'|'ally-order-complete'|'lured'|'guidance-end'|'pilot-eject'|'soldier-hit'|'soldier-death'|'stop'|'center'|'target-select'|'laser-ready'|'foot-ready'|'target'|'impact'|'board'|'shot'|'hit'|'facility-hit'|'destroy'|'waypoint'|'win'|'lose'|'boost'|'eject'|'warning';text?:string;minefieldId?:string;faction?:Faction;radioId?:string;otherUnitId?:string;unit?:Unit;from?:Vec&{y?:number};to?:Vec&{y?:number};weapon?:string;projectileId?:number;position?:Point3;part?:BodyPart;soldier?:Soldier;facility?:Facility;launch?:boolean;ejection?:'gas'|'destruction';command?:AllyCommand;recipients?:string[];targetId?:string};
 export const AGGRO_LOCK_SECONDS=3;
+export const BARRIER_CONTACT_DAMAGE=5;
 // Unmeasured seconds a same-IFF hit is answered in place. The unit does not chase, and detection stays unchanged.
 export const CONFUSED_RETALIATION_SECONDS=2;
 // Provisional seconds after a vehicle AI picks a new target before it may fire. Not a measured original delay.
@@ -82,16 +84,18 @@ export class Simulation {
   units:Unit[]; mounted:Unit|null=null;insideFacility:Facility|null=null;passenger:Unit|null=null; private playerIff:string='';
   private facilityIffAcquired=false;
   private rendezvousDone=false;
+  private handledReinforcementTriggers=new Set<string>();
   private bridgeEncounterTouched=false;
   private bridgeEncounterDone=false;
   private completedEscorts=new Set<string>();
   private scriptedCasualties=new Set<string>();
   private markHold=new Map<string,number>();
   private completedMarks=new Set<string>();
+  private sabotageStartedAt:number|null=null;
   get iff(){return this.playerIff;}
   set iff(value:string){this.playerIff=value;if(this.mounted)this.mounted.iff=value;} throttle=0;speed=0; waypoint=false;
   changeIff(value:string){if(this.passenger)return false;if(!/^[0-7]{4}$/.test(value))return false;this.iff=value;this.playIffRadios();return true;}
-  resetIff(){if(this.passenger)return;this.iff=this.mission.initialIff;}
+  resetIff(){this.iff=this.mission.initialIff;}
   selectedWaypoint:number|null=null;selected:string|null=null; tracking=false; events:GameEvent[]=[]; private playerDetectionAnnounced=new Set<string>();private occupiedContacts=new Map<string,number>();private warningLevel=0;private pendingDamageWarning:Unit|null=null;private stopHeld=false;private centerHeld=false;private yawKeyHeld=0;private pitchKeyHeld=0;private yawKeySign=0;private pitchKeySign=0;private fireHeld=[false,false,false,false];private fireRepeatAt=[0,0,0,0];private fireReleaseRequired=[false,false,false,false];private fireActor:string|undefined;
   mines:{id:string;x:number;z:number;radius:number;spent:boolean}[]=[];
   facilities:Facility[];readonly mission:MissionDefinition;readonly weapons:ReturnType<typeof resolveWeapons>;reachedWaypoints=new Set<number>();
@@ -211,9 +215,9 @@ export class Simulation {
     for(const cue of this.mission.radioTriggers??[]){
       if(cue.event==='board'||cue.event==='completion'||cue.event==='scripted'||cue.event==='iff'||cue.event==='player-hit'||this.playedMissionRadio.has(cue.id))continue;
       if(cue.event!=='time'&&cue.event!=='time-if-unit-unoccupied'&&cue.event!=='encounter'&&cue.event!=='near-units'&&carrier?.kind!==cue.vehicleKind)continue;
-      if(cue.event==='time'&&this.time<cue.at)continue;
+      if(cue.event==='time'&&this.time+1e-8<cue.at)continue;
       if(cue.event==='time-if-unit-unoccupied'){
-        if(this.time<cue.at)continue;
+        if(this.time+1e-8<cue.at)continue;
         if(this.units.some(unit=>unit.id===cue.unitId&&unit.pilot)){this.playedMissionRadio.add(cue.id);continue;}
       }
       if(cue.event==='near-units'&&!cue.unitIds.some(id=>{const unit=this.units.find(item=>item.id===id&&item.alive);return !!unit&&distance(this.player,unit)<=cue.range;}))continue;
@@ -232,6 +236,17 @@ export class Simulation {
     this.rendezvousDone=true;
     for(const spawn of meeting.units){const member=this.spawnVehicle(spawn);if(!this.mission.unitRoutes?.some(route=>route.unitId===spawn.id))member.order={kind:'follow'};this.units.push(member);}
     this.emit({type:'mission-radio',text:'rendezvous',...(meeting.radioId?{radioId:meeting.radioId}:{})});
+  }
+  private tickReinforcementTriggers(){
+    for(const trigger of this.mission.reinforcementTriggers??[]){
+     if(this.handledReinforcementTriggers.has(trigger.id))continue;
+     const waypoint=this.mission.waypoints.find(candidate=>candidate.id===trigger.waypointId);
+     if(!waypoint||distance(this.player,waypoint)>trigger.range)continue;
+     this.handledReinforcementTriggers.add(trigger.id);
+     if(trigger.requiresAliveUnitId&&!this.units.some(unit=>unit.id===trigger.requiresAliveUnitId&&unit.alive))continue;
+     for(const spawn of trigger.units)this.units.push(this.spawnVehicle(spawn));
+     if(trigger.radioId)this.scriptedRadio(trigger.radioId);
+    }
   }
   private tickBridgeEncounter(){
     const encounter=this.mission.bridgeEncounter;
@@ -279,10 +294,31 @@ export class Simulation {
     for(const cue of this.mission.infantrySorties??[]){
       const facility=this.facilities.find(f=>f.id===cue.facilityId);if(!facility?.alive)continue;
       let progress=this.sortieProgress.get(cue.id);
-      if(!progress){if(this.mounted?.kind!==cue.vehicleKind||!this.mission.base||distance(this.player,this.mission.base)>cue.range)continue;progress={nextAt:this.time+cue.delay,emerged:0};this.sortieProgress.set(cue.id,progress);}
+      if(!progress){if(this.mounted?.kind!==cue.vehicleKind||!this.mission.base||distance(this.player,this.mission.base)>cue.range||cue.afterObjectiveIds?.some(id=>!this.objectiveStates.find(o=>o.id===id)?.done))continue;progress={nextAt:this.time+cue.delay,emerged:0};this.sortieProgress.set(cue.id,progress);}
       if(progress.emerged>=cue.count||this.time+1e-8<progress.nextAt)continue;
       progress.emerged++;progress.nextAt=this.time+cue.interval;
-      const exit=facilityExit(facility),slot=progress.emerged-1;exit.x+=Math.floor(slot/3)*3;exit.z+=(slot%3-1)*3;this.soldiers.push({id:`sortie-${cue.id}-${progress.emerged}`,sourceVehicle:facility.id,iff:facility.iff,faction:facility.faction,...exit,yaw:Math.PI/2,health:35,alive:true,alert:false,cooldown:0,flight:null,aggressorId:null,aggressorUntil:0});
+      const exit=facilityExit(facility),slot=progress.emerged-1;exit.x+=Math.floor(slot/3)*3;exit.z+=(slot%3-1)*3;this.soldiers.push({id:`sortie-${cue.id}-${progress.emerged}`,sourceVehicle:facility.id,iff:facility.iff,faction:facility.faction,...exit,yaw:Math.PI/2,health:35,alive:true,alert:false,cooldown:0,flight:null,aggressorId:null,aggressorUntil:0,destinationUnitId:cue.boardingTargetId,nonCombatant:cue.nonCombatant});
+    }
+  }
+  private tickCompanionSabotage(dt:number){
+    const rule=this.mission.companionSabotage;if(!rule||!this.reachedWaypoints.has(rule.afterWaypointId)||rule.afterObjectiveIds.some(id=>!this.objectiveStates.find(o=>o.id===id)?.done))return;
+    const facility=this.facilities.find(item=>item.id===rule.facilityId&&item.alive),soldier=this.soldiers.find(item=>item.personId===rule.personId&&item.alive);
+    if(!facility||!soldier)return;
+    if(soldier.driverOf){const unit=this.units.find(item=>item.id===soldier.driverOf&&item.alive);if(!unit||distance(unit,facility)>rule.range)return;this.forceEject(unit,'boarding');}
+    if(soldier.passengerOf)this.exitPassenger(soldier,false);
+    soldier.order=null;
+    if(soldier.insideFacility===facility.id){
+      if(this.sabotageStartedAt!==null&&this.time-this.sabotageStartedAt>=rule.holdSeconds){soldier.insideFacility=undefined;Object.assign(soldier,facilityExit(facility));this.damageFacility(facility,facility.health,{x:facility.x,y:facility.height*.5,z:facility.z});}
+      return;
+    }
+    if(distance(soldier,facility)>Math.max(facility.width,facility.depth)*.6){this.approachPerson(soldier,facility,dt,Math.max(facility.width,facility.depth)*.5);return;}
+    soldier.insideFacility=facility.id;soldier.x=facility.x;soldier.z=facility.z;this.sabotageStartedAt=this.time;this.emit({type:'board',facility,soldier});
+  }
+  private tickSortieOccupation(){
+    for(const sortie of this.mission.infantrySorties??[]){
+      if(!sortie.boardingTargetId||!this.mission.objectives.some(objective=>objective.type==='eliminate-sortie'&&objective.sortieId===sortie.id))continue;
+      if(!this.soldiers.some(soldier=>soldier.alive&&soldier.id.startsWith(`sortie-${sortie.id}-`)&&soldier.driverOf===sortie.boardingTargetId))continue;
+      this.status='lost';this.lossReason='tower-occupied';this.releaseGuidance('tower-occupied');this.emit({type:'lose',text:'tower-occupied'});return;
     }
   }
   get terrainObstacles(){const buildings=(this.mission.base?.buildings??[]).map((b,i)=>this.facilities.find(f=>f.id===(b.id??`facility-${b.kind??'command'}-${i}`))??b).filter(b=>!isFacility(b)||b.alive);return [...buildings,...(this.mission.terrain.cliffs??[]).filter(cliff=>cliff.surface!=='deck'),...this.units.filter(u=>!u.alive&&u.spec.category==='tower').map(u=>({x:u.x,z:u.z,...FACILITY_WRECK}))];}
@@ -326,7 +362,7 @@ export class Simulation {
   private get riverObstacles():MovementObstacle[]{return terrainRivers(this.mission.terrain).flatMap(river=>this.riverBoxes(river));}
   private groundShieldObstacles(unit?:Unit):MovementObstacle[]{
     if(unit?.kind.endsWith('-aip'))return [];
-    return (this.mission.groundShields??[]).filter(shield=>this.facilities.some(f=>f.id===shield.powerPlantId&&f.alive)).map(({x,z,width,depth})=>({x,z,width,depth}));
+    return (this.mission.groundShields??[]).filter(shield=>this.facilities.some(f=>f.id===shield.powerPlantId&&f.alive)).map(({id,x,z,width,depth})=>({x,z,width,depth,barrierId:id}));
   }
   private movementObstacles(unit?:Unit):MovementObstacle[]{
     const terrain=this.terrainObstacles.map(({x,z,width,depth})=>({x,z,width,depth}));
@@ -347,6 +383,7 @@ export class Simulation {
 
   private boardedUnits=new Set<string>();
   private boardedFacilities=new Set<string>();
+  private metPersonObjectives=new Set<string>();
   private securedDefenses=new Set<string>();
   private completionStartedAt:number|null=null;
   private personRoutes=new Map<string,{until:number;goal:Vec;route:Vec[]}>();
@@ -380,6 +417,7 @@ export class Simulation {
   private laserEnergyCost(unit:Unit,weapon:LaserWeapon){return unit.spec.powerSupply==='external'?0:this.weapons.lasers[weapon].energy;}
   unitPowered(unit:Unit){const spawn=this.mission.units.find(s=>s.id===unit.id);return (!spawn?.powerSourceId||this.facilities.some(f=>f.id===spawn.powerSourceId&&f.alive))&&(!spawn?.controlFacilityId||this.facilities.some(f=>f.id===spawn.controlFacilityId&&f.alive));}
   get objectiveStates(){return this.mission.objectives.map(objective=>{
+    if(objective.type==='eliminate-sortie'){const sortie=this.mission.infantrySorties?.find(item=>item.id===objective.sortieId),total=sortie?.count??0,current=this.soldiers.filter(s=>s.id.startsWith(`sortie-${objective.sortieId}-`)&&!s.alive).length;return {...objective,current,total,done:total>0&&current>=total};}
     if(objective.type==='survive-ion-strike'){const done=this.ionImpactAt!==null&&this.ionImpactSurvived;return {...objective,current:Number(done),total:1,done};}
     if(objective.type==='escort-facility'){const done=this.completedEscorts.has(objective.id);return {...objective,current:Number(done),total:1,done};}
     if(objective.type==='neutralize'){const current=objective.unitIds.filter(id=>this.eliminated(id)).length+objective.facilityIds.filter(id=>this.facilities.some(f=>f.id===id&&!f.alive)).length+Number(!!objective.loweredBridgeId&&!this.raisedBridges.has(objective.loweredBridgeId)),total=objective.unitIds.length+objective.facilityIds.length+Number(!!objective.loweredBridgeId);return {...objective,current,total,done:total>0&&current===total};}
@@ -393,6 +431,7 @@ export class Simulation {
     if(objective.type==='board-player'){const person=this.soldiers.find(s=>s.personId===objective.personId),done=!!person?.alive&&!!this.mounted&&person.passengerOf===this.mounted.id;return {...objective,current:Number(done),total:1,done};}
     if(objective.type==='defend'){const targets=objective.targetIds.map(id=>this.selectionTargets.find(t=>t.id===id&&t.alive));const integrity=Math.min(...targets.map(t=>!t?0:isFacility(t)?this.facilityIntegrity(t):isVehicle(t)?t.armor/t.spec.armor:t.health/35));const total=objective.untilBridgeId?1:objective.requiredKills??objective.attackerIds.length,current=objective.untilBridgeId?Number(this.raisedBridges.has(objective.untilBridgeId)):Math.min(total,objective.attackerIds.filter(id=>this.eliminated(id)).length);return {...objective,current,total,integrity,done:this.securedDefenses.has(objective.id)||total>0&&current===total&&objective.targetIds.every(id=>this.selectionTargets.some(t=>t.id===id&&t.alive))};}
     if(objective.type==='eliminate-count'){const current=Math.min(objective.requiredKills,objective.unitIds.filter(id=>this.eliminated(id)).length);return {...objective,current,total:objective.requiredKills,done:current===objective.requiredKills};}
+    if(objective.type==='meet-person'){const done=this.metPersonObjectives.has(objective.id);return {...objective,current:Number(done),total:1,done};}
     if(objective.type==='board-faction'){
       const current=objective.personIds.filter(id=>this.units.some(u=>u.spec.faction===objective.faction&&u.pilot&&u.personId===id&&this.companionCrew(u).some(member=>member.personId===id))).length,total=objective.personIds.length;
       return {...objective,current,total,done:total>0&&current===total};
@@ -405,13 +444,14 @@ export class Simulation {
     if(objective.type==='reach'){const current=Number(this.reachedWaypoints.has(objective.waypointId));return {...objective,current,total:1,done:current===1};}
     const current=Math.min(lure?.hits??0,unit?.lureHits??0),total=lure?.hits??0;return {...objective,current,total,done:total>0&&current===total};
   });}
-  get radioMembers(){return (this.mission.companions??[]).map(member=>{
+  get radioMembers(){return (this.mission.companions??[]).filter(member=>member.radioEnabled!==false).map(member=>{
     const soldier=this.soldiers.find(s=>s.personId===member.personId&&(!s.driverOf||!s.alive));
     const unit=this.units.find(u=>u.personId===member.personId&&u.pilot&&u!==this.mounted);const actor=soldier??unit??this.units.find(u=>u.id===member.unitId);
     let reason:RadioFailure|undefined;
     if(!actor)reason=this.units.some(u=>u.id===member.unitId)?'unoccupied':'missing';else if(!actor.alive)reason='dead';else if(!isVehicle(actor)&&actor.insideFacility)reason='busy';else if(actor===this.mounted)reason='player';else if(isVehicle(actor)&&!actor.pilot)reason='unoccupied';
     return {...member,unit,soldier,reason,available:reason===undefined};
   });}
+  private recipientsFor(recipient:RadioRecipient){return this.radioMembers.filter(member=>recipient==='all'?member.includeInAllCommands!==false:member.personId===recipient);}
   private validAttackTarget(target:SelectionTarget|null|undefined,ordered=false){
     if(!target?.alive||target===this.mounted||target===this.passenger)return false;
     if(!ordered)return !isFacility(target)&&(!isVehicle(target)||target.pilot)&&this.isHostile(target);
@@ -423,10 +463,10 @@ export class Simulation {
   adoptsPlayerIff(target:SelectionTarget|null=this.target){return !!target?.alive&&'personId' in target&&!!target.personId&&!!this.mission.companions?.some(member=>member.personId===target.personId)&&target.iff!==this.iff;}
   // F1 copies the player's code when a mismatched companion is locked, or when no attackable enemy is locked and a chosen companion still has another code.
   iffCommand(recipient:RadioRecipient){
-    if(this.adoptsPlayerIff())return true;
+    const target=this.target;
+    if(this.adoptsPlayerIff()&&target&&'personId' in target&&this.recipientsFor(recipient).some(member=>member.personId===target.personId))return true;
     if(this.validAttackTarget(this.target,true))return false;
-    return this.radioMembers.some(member=>{
-      if(recipient!=='all'&&member.personId!==recipient)return false;
+    return this.recipientsFor(recipient).some(member=>{
       if(!member.available)return false;
       const code=member.unit?.iff??member.soldier?.iff;
       return !!code&&code!==this.iff;
@@ -434,7 +474,7 @@ export class Simulation {
   }
   private applyPlayerIff(recipient:RadioRecipient):OrderResult{
     const result:OrderResult={accepted:[],rejected:[]};
-    for(const member of this.radioMembers.filter(m=>recipient==='all'||m.personId===recipient)){
+    for(const member of this.recipientsFor(recipient)){
       if(!member.available||(!member.unit&&!member.soldier)){result.rejected.push({personId:member.personId,reason:member.reason??'missing'});continue;}
       if(member.unit)member.unit.iff=this.iff;
       const soldier=member.soldier??this.soldiers.find(s=>s.alive&&s.personId===member.personId);
@@ -450,7 +490,7 @@ export class Simulation {
     const boarding=command==='board'?(this.selected?this.units.find(u=>u.id===this.selected):this.mounted):undefined;
     if(command==='board'&&(!boarding?.alive||(boarding.spec.boardable===false||this.entryShielded(boarding)))){result.error='target';return result;}
     const target=command==='follow'&&options.followPlayer?null:this.target;if(command==='attack'&&!this.validAttackTarget(target,true)){result.error='target';return result;}
-    const members=this.radioMembers.filter(m=>recipient==='all'||m.personId===recipient);
+    const members=this.recipientsFor(recipient);
     for(const member of members){if(options.excludeUnitId&&member.unit?.id===options.excludeUnitId)continue;if(!member.available||(!member.unit&&!member.soldier)){result.rejected.push({personId:member.personId,reason:member.reason??'missing'});continue;}
       let soldier=member.soldier;
       if(command==='board'){
@@ -518,6 +558,7 @@ export class Simulation {
   private enemyRoutes=new Map<string,{targetId:string;goal:Vec;until:number;route:Vec[]}>();
   private rallyArrived=new Set<string>();
   private assaultsOpen=new Set<string>();
+  private assaultApproachesArrived=new Set<string>();
   private bridgeEscapedAt:number|null=null;
   private bridgeEscapeStarted=false;
   private bridgeCombatStarted=false;
@@ -733,10 +774,12 @@ export class Simulation {
     return unit.kind==='scorp-asv'&&unit.lured&&!this.mounted&&!this.passenger&&this.isHostile(unit)&&!!this.mission.lures?.some(rule=>rule.unitId===unit.id&&rule.weapon==='VISOM'&&rule.onFootResponse==='ram-player');
   }
   private waitingForLure(unit:Unit){return !unit.lured&&!!this.mission.lures?.some(rule=>rule.unitId===unit.id);}
-  private assaultBegun(assault:{startAt:number;engageRange?:number;targetId:string;afterEliminateUnitId?:string;stopWhenBridgeRaisedId?:string;engageUnitIds?:readonly string[]},unit:Unit){
+  private assaultBegun(assault:{startAt:number;engageRange?:number;targetId:string;afterEliminateUnitId?:string;unlessEliminatedUnitId?:string;stopWhenBridgeRaisedId?:string;engageUnitIds?:readonly string[];retaliateOnFacilityHitOnly?:boolean},unit:Unit){
+    if(assault.retaliateOnFacilityHitOnly)return false;
     if(assault.stopWhenBridgeRaisedId&&this.raisedBridges.has(assault.stopWhenBridgeRaisedId))return false;
     if(assault.afterEliminateUnitId&&!this.eliminated(assault.afterEliminateUnitId))return false;
-    if(this.time<assault.startAt)return false;
+    if(assault.unlessEliminatedUnitId&&this.eliminated(assault.unlessEliminatedUnitId))return false;
+    if(this.time+1e-8<assault.startAt)return false;
     const range=assault.engageRange;if(range===undefined)return true;
     if(this.assaultsOpen.has(unit.id))return true;
     const near=(point:Vec)=>distance(this.player,point)<=range;
@@ -758,9 +801,9 @@ export class Simulation {
   private pilotReserved(unit:Unit,id:string){return this.soldiers.some(s=>s.alive&&s.id!==id&&s.boardingTarget===unit.id&&s.boardingRole==='pilot');}
   private cancelBoarding(soldier:Soldier){soldier.boardingTarget=undefined;soldier.boardingRole=undefined;soldier.automaticBoarding=undefined;}
   private companionDisguiseBoarding(soldier:Soldier,unit:Unit|undefined){const disguise=this.mission.facilityIffDisguise;return this.facilityIffAcquired&&!!unit&&!!disguise?.vehicleIds.includes(unit.id)&&soldier.iff===disguise.footIff&&!!this.mission.companions?.some(member=>member.personId===soldier.personId);}
-  private validBoarding(soldier:Soldier,unit:Unit|undefined){const claimPassenger=!!unit&&soldier.boardingRole==='passenger'&&soldier.automaticBoarding===true&&soldier.reclaimsVehicles===true&&unit.pilot&&unit.spec.category!=='tower'&&unit.iff===soldier.iff;return soldier.alive&&(soldier.iff===this.iff||soldier.automaticBoarding===true||!!unit&&this.companionDisguiseBoarding(soldier,unit))&&!!unit?.alive&&unit.spec.boardable!==false&&!this.entryShielded(unit)&&(soldier.boardingRole==='pilot'?!unit.pilot&&!this.pilotReserved(unit,soldier.id):claimPassenger||unit.iff===soldier.iff&&unit.passengers.length<unit.spec.passengerCapacity);}
-  private canReserve(unit:Unit,iff:string,id:string){return unit.alive&&unit.iff===iff&&unit.spec.passengerCapacity>0&&unit.passengers.length+this.soldiers.filter(s=>s.alive&&s.iff===unit.iff&&s.id!==id&&s.boardingTarget===unit.id&&s.boardingRole!=='pilot').length<unit.spec.passengerCapacity;}
-  private playerHawkRide(unit:Unit){return isHawc(unit.kind)&&unit.pilot&&unit.passengers.length===0&&unit.iff===this.iff&&this.friendlyVehicle(unit);}
+  private validBoarding(soldier:Soldier,unit:Unit|undefined){const claimPassenger=!!unit&&soldier.boardingRole==='passenger'&&soldier.automaticBoarding===true&&soldier.reclaimsVehicles===true&&unit.pilot&&unit.spec.category!=='tower'&&unit.iff===soldier.iff;return soldier.alive&&(soldier.boardingRole==='pilot'||soldier.iff===this.iff||soldier.automaticBoarding===true||!!unit&&this.companionDisguiseBoarding(soldier,unit))&&!!unit?.alive&&unit.spec.boardable!==false&&!this.entryShielded(unit)&&(soldier.boardingRole==='pilot'?!unit.pilot&&!this.pilotReserved(unit,soldier.id):!singleSeatHawk(unit.kind)&&(claimPassenger||unit.iff===soldier.iff&&unit.passengers.length<unit.spec.passengerCapacity));}
+  private canReserve(unit:Unit,iff:string,id:string){return !singleSeatHawk(unit.kind)&&unit.alive&&unit.iff===iff&&unit.spec.passengerCapacity>0&&unit.passengers.length+this.soldiers.filter(s=>s.alive&&s.iff===unit.iff&&s.id!==id&&s.boardingTarget===unit.id&&s.boardingRole!=='pilot').length<unit.spec.passengerCapacity;}
+  private playerHawkRide(unit:Unit){return !singleSeatHawk(unit.kind)&&isHawc(unit.kind)&&unit.pilot&&unit.passengers.length===0&&unit.iff===this.iff&&this.friendlyVehicle(unit);}
   entryShielded(target:Unit|Facility){
     const faction=isFacility(target)?target.faction:target.spec.faction;
     if(!isFacility(target)&&target.spec.category!=='tower')return false;
@@ -792,7 +835,7 @@ export class Simulation {
     this.warningLevel=unit?Math.min(...PARTS.map(part=>unit.parts[part]))<=PART_DAMAGE_THRESHOLDS.critical?2:unit.shield<unit.spec.shield*.25?1:0:0;
     this.pendingDamageWarning=null;
   }
-  board(allowPassenger=true){if(this.mounted||this.passenger||this.insideFacility||this.flight||this.status!=='running')return false;const u=this.boardingTargets.filter(u=>this.canBoard(u,allowPassenger)).sort((a,b)=>this.entryDistance(a)-this.entryDistance(b))[0];if(!u)return false;this.prone=false;this.kneeling=false;
+  board(allowPassenger=true){if(this.mounted||this.passenger||this.insideFacility||this.flight||this.status!=='running')return false;const u=this.boardingTargets.filter(u=>this.canBoard(u,allowPassenger)).sort((a,b)=>this.entryDistance(a)-this.entryDistance(b))[0];if(!u){const occupied=this.units.filter(unit=>unit.alive&&unit.pilot&&isHawc(unit.kind)&&this.entryDistance(unit)<BOARDING_DISTANCE).sort((a,b)=>this.entryDistance(a)-this.entryDistance(b))[0];if(occupied){if(singleSeatHawk(occupied.kind))this.occupiedContact(occupied,false);else this.emit({type:'occupied-contact',unit:occupied});}return false;}this.prone=false;this.kneeling=false;
     if(isFacility(u)){this.insideFacility=u;u.pilot=true;this.boardedFacilities.add(u.id);this.human={x:u.x,z:u.z};this.humanYaw=u.yaw;this.humanVelocity={x:0,z:0};this.pitch=0;this.throttle=0;this.speed=0;this.tracking=false;this.clearTarget();this.syncWarningLevel(null);
       const disguise=this.mission.facilityIffDisguise;if(disguise?.facilityId===u.id){this.facilityIffAcquired=true;this.playerIff=disguise.footIff;for(const vehicle of this.units)if(disguise.vehicleIds.includes(vehicle.id)&&vehicle.alive)vehicle.iff=disguise.enemyIff;}
       this.emit({type:'board',facility:u});return true;}
@@ -879,13 +922,15 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
   }
   private activeAggressor(actor:CombatTarget){
     const confused=this.confusedReturnFire.has(actor)&&this.time<actor.aggressorUntil;
-    if(actor.aggressorId==='player'){if(this.humanHealth>0&&(confused||this.iff!==actor.iff))return this.mounted??this.passenger??this.human;}
-    else if(actor.aggressorId){const target=this.combatTargets.find(t=>t.id===actor.aggressorId&&t.alive&&(confused||t.iff!==actor.iff)&&(!isVehicle(t)||t.pilot));if(target)return target;}
+    const ally=this.nativeAlly(actor);
+    if(actor.aggressorId==='player'){if(!ally&&this.humanHealth>0&&(confused||this.iff!==actor.iff))return this.mounted??this.passenger??this.human;}
+    else if(actor.aggressorId){const target=this.combatTargets.find(t=>t.id===actor.aggressorId&&t.alive&&(confused||t.iff!==actor.iff)&&(!isVehicle(t)||t.pilot));if(target&&!(ally&&this.nativeAlly(target)))return target;}
     this.confusedReturnFire.delete(actor);actor.aggressorId=null;actor.aggressorUntil=0;return null;
   }
   private rememberAggressor(actor:CombatTarget,attacker:CombatTarget|null){
     if(attacker&&(!attacker.alive||isVehicle(attacker)&&!attacker.pilot||!isVehicle(attacker)&&isEmbarked(attacker)))return;
     const player=!attacker||attacker===this.mounted;if(attacker===actor)return;
+    if(this.nativeAlly(actor)&&(player||attacker&&this.nativeAlly(attacker)))return;
     const same=actor.iff===(player?this.iff:attacker!.iff);
     const current=this.activeAggressor(actor);
     // A live lock holds. A different-IFF hit replaces only the short same-IFF answer.
@@ -900,13 +945,14 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
   }
   private friendlyVehicle(unit:Unit){return unit.id===this.mission.assignedUnitId||(this.mission.friendlyFactions??[this.mission.playerFaction]).includes(unit.spec.faction)||!!unit.personId&&!!this.mission.companions?.some(member=>member.personId===unit.personId);}
   private friendlySoldier(soldier:Soldier){return (this.mission.friendlyFactions??[this.mission.playerFaction]).includes(soldier.faction)||!!soldier.personId&&!!this.mission.companions?.some(member=>member.personId===soldier.personId);}
+  private nativeAlly(target:CombatTarget){return isVehicle(target)?this.friendlyVehicle(target):this.friendlySoldier(target);}
   private crushSoldier(soldier:Soldier,from:Point3,previousVehicle:Vec,unit:Unit|null=this.mounted){
     if(!unit?.alive||!soldier.alive||isEmbarked(soldier)||unit.spec.category==='hovercraft'&&unit!==this.mounted||(unit===this.mounted||this.friendlyVehicle(unit))===this.friendlySoldier(soldier))return false;
     const to={x:soldier.x,y:soldier.flight?.altitude??0,z:soldier.z};
     if(!sweptVehicleContact(unit,previousVehicle,from,to))return false;
     this.damageSoldier(soldier,soldier.health,to);return true;
   }
-  private soldierHostile(soldier:Soldier){return this.isHostile(soldier);}
+  private soldierHostile(soldier:Soldier){return !this.friendlySoldier(soldier)&&this.isHostile(soldier);}
   private moveInfantry(actor:Vec,yaw:number,speed:number,dt:number){
     const soldier=this.soldiers.find(s=>s===actor),previous=actor===this.human?this.humanVelocity:soldier?.velocity??{x:0,z:0};
     let velocity=infantryVelocity(previous,yaw,speed,dt);const from={x:actor.x,z:actor.z},magnitude=Math.hypot(velocity.x,velocity.z);
@@ -963,21 +1009,19 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     const claim=this.vehicleClaimOf(soldier);if(!claim||soldier.flight)return;
     const open=(unit:Unit)=>unit!==this.mounted&&unit!==this.passenger&&unit.alive&&unit.spec.category!=='tower'&&unit.spec.boardable!==false&&!this.entryShielded(unit)&&distance(soldier,unit)<=claim.range;
     const nearest=(units:Unit[])=>units.sort((a,b)=>distance(soldier,a)-distance(soldier,b))[0];
-    const emptySame=nearest(this.units.filter(unit=>open(unit)&&unit.iff===soldier.iff&&!unit.pilot&&!this.pilotReserved(unit,soldier.id)));
-    if(emptySame)return {unit:emptySame,role:'pilot' as const};
-    const ride=nearest(this.units.filter(unit=>open(unit)&&unit.pilot&&unit.iff===soldier.iff));
+    const empty=nearest(this.units.filter(unit=>open(unit)&&!unit.pilot&&!this.pilotReserved(unit,soldier.id)));
+    if(empty)return {unit:empty,role:'pilot' as const};
+    const ride=nearest(this.units.filter(unit=>open(unit)&&unit.pilot&&unit.iff===soldier.iff&&!singleSeatHawk(unit.kind)));
     if(ride)return {unit:ride,role:'passenger' as const};
-    const other=nearest(this.units.filter(unit=>open(unit)&&!unit.pilot&&!this.pilotReserved(unit,soldier.id)));
-    if(other)return {unit:other,role:'pilot' as const};
   }
   private claimHolding(unit:Unit){
     const claim=this.mission.vehicleClaim;
-    if(!claim||!unit.alive||!unit.pilot||unit.spec.category==='tower'||unit===this.mounted||unit.iff===undefined)return false;
+    if(!claim||!unit.alive||!unit.pilot||unit.spec.category==='tower'||singleSeatHawk(unit.kind)||unit===this.mounted||unit.iff===undefined)return false;
     return this.soldiers.some(soldier=>{
       if(!soldier.alive||isEmbarked(soldier)||soldier.faction!==claim.faction||distance(soldier,unit)>claim.range)return false;
       if(!soldier.reclaimsVehicles&&claim.unitIds.includes(soldier.sourceVehicle))soldier.reclaimsVehicles=true;
       if(!soldier.reclaimsVehicles||soldier.iff!==unit.iff)return false;
-      return !this.units.some(other=>other!==this.mounted&&other!==this.passenger&&other.alive&&!other.pilot&&other.iff===soldier.iff&&other.spec.category!=='tower'&&other.spec.boardable!==false&&!this.entryShielded(other)&&!this.pilotReserved(other,soldier.id)&&distance(soldier,other)<=claim.range);
+      return !this.units.some(other=>other!==this.mounted&&other!==this.passenger&&other.alive&&!other.pilot&&other.spec.category!=='tower'&&other.spec.boardable!==false&&!this.entryShielded(other)&&!this.pilotReserved(other,soldier.id)&&distance(soldier,other)<=claim.range);
     });
   }
   private tickSoldiers(dt:number){
@@ -998,16 +1042,17 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
       }
       if(soldier.flight){soldier.flight=this.advanceFlight(soldier,soldier.flight,dt);for(const unit of this.units)if(unit.pilot)this.crushSoldier(soldier,from,unit,unit);continue;}
       soldier.cooldown=Math.max(0,soldier.cooldown-dt);
-      const followThreat=soldier.order?.kind==='follow'&&this.combatTargets.some(target=>target!==soldier&&target.alive&&target.iff!==soldier.iff&&(!isVehicle(target)||target.pilot)&&distance(soldier,target)<120&&this.lineOfSight(soldier,target));
+      if(soldier.nonCombatant){const target=this.units.find(unit=>unit.id===soldier.destinationUnitId&&unit.alive);if(target){if(distance(soldier,target)<BOARDING_DISTANCE&&!target.pilot&&!this.pilotReserved(target,soldier.id)){soldier.boardingTarget=target.id;soldier.boardingRole='pilot';soldier.automaticBoarding=true;}else this.approachPerson(soldier,target,dt,BOARDING_DISTANCE*.8);}else this.moveInfantry(soldier,soldier.yaw,0,dt);continue;}
+      const followThreat=soldier.order?.kind==='follow'&&this.combatTargets.some(target=>target!==soldier&&target.alive&&target.iff!==soldier.iff&&!(this.nativeAlly(soldier)&&this.nativeAlly(target))&&(!isVehicle(target)||target.pilot)&&distance(soldier,target)<120&&this.lineOfSight(soldier,target));
       if(!followThreat&&this.tickFootOrder(soldier,dt,from))continue;
       if(this.mission.pickups?.some(p=>p.personId===soldier.personId)){soldier.combatIdleTime=0;this.approachPerson(soldier,this.player,dt,6);continue;}
       const ride=this.claimRide(soldier);if(ride){soldier.boardingTarget=ride.unit.id;soldier.boardingRole=ride.role;soldier.automaticBoarding=true;soldier.combatIdleTime=0;this.approachPerson(soldier,ride.unit,dt);for(const other of this.units)if(other.pilot)this.crushSoldier(soldier,from,other,other);continue;}
       const autoCompanion=!!this.mission.autoBoardCompanions&&!!this.mission.companions?.some(member=>member.personId===soldier.personId);
-      const carrier=this.units.filter(unit=>unit!==this.mounted&&unit!==this.passenger&&unit.alive&&!unit.pilot&&(isHawc(unit.kind)||autoCompanion&&unit.spec.category!=='tower')&&(unit.iff===soldier.iff||autoCompanion||this.companionDisguiseBoarding(soldier,unit))&&unit.spec.boardable!==false&&!this.entryShielded(unit)&&!this.pilotReserved(unit,soldier.id)&&distance(soldier,unit)<=INFANTRY_AUTO_BOARD_RANGE).sort((a,b)=>distance(soldier,a)-distance(soldier,b))[0];
+      const carrier=this.units.filter(unit=>unit!==this.mounted&&unit!==this.passenger&&unit.alive&&!unit.pilot&&(isHawc(unit.kind)||autoCompanion&&unit.spec.category!=='tower')&&unit.spec.boardable!==false&&!this.entryShielded(unit)&&!this.pilotReserved(unit,soldier.id)&&distance(soldier,unit)<=INFANTRY_AUTO_BOARD_RANGE).sort((a,b)=>distance(soldier,a)-distance(soldier,b))[0];
       if((autoCompanion||(soldier.gashrAmmo??0)<=0)&&carrier){
         soldier.boardingTarget=carrier.id;soldier.boardingRole='pilot';soldier.automaticBoarding=true;soldier.combatIdleTime=0;this.approachPerson(soldier,carrier,dt);for(const unit of this.units)if(unit.pilot)this.crushSoldier(soldier,from,unit,unit);continue;
       }
-      const opponents:{position:Vec;unit:CombatTarget|null}[]=this.combatTargets.filter(t=>t!==soldier&&t.alive&&t.iff!==soldier.iff&&(!isVehicle(t)||t.pilot)&&t!==this.mounted&&t!==this.passenger).map(t=>({position:t,unit:t}));
+      const opponents:{position:Vec;unit:CombatTarget|null}[]=this.combatTargets.filter(t=>t!==soldier&&t.alive&&t.iff!==soldier.iff&&!(this.nativeAlly(soldier)&&this.nativeAlly(t))&&(!isVehicle(t)||t.pilot)&&t!==this.mounted&&t!==this.passenger).map(t=>({position:t,unit:t}));
       if(this.soldierHostile(soldier)&&this.humanHealth>0)opponents.push({position:this.player,unit:this.mounted??this.passenger});
       const aggressor=this.activeAggressor(soldier);
       if(aggressor&&this.confusedReturnFire.has(soldier)&&!opponents.some(item=>item.position===aggressor||item.unit===aggressor))opponents.push({position:aggressor,unit:'id' in aggressor?aggressor as CombatTarget:this.mounted??this.passenger});
@@ -1101,35 +1146,53 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
   }
   get targetState(){const unit=this.target;if(!unit)return null;const dist=distance(unit,this.player),inSight=this.selectionVisible(unit),onAim=Math.abs(this.targetElevation(unit)-this.pitch)<.085&&Math.abs(angle(Math.atan2(unit.x-this.player.x,unit.z-this.player.z)-this.aim))<.085;return {unit,distance:dist,inSight,onAim,locked:onAim&&inSight&&dist<(this.mounted?Math.max(this.weaponRange(1),this.weaponRange(2)):150),shield:isFacility(unit)?0:isVehicle(unit)?unit.shield/unit.spec.shield:unit.health/35,armor:isFacility(unit)?this.facilityIntegrity(unit):isVehicle(unit)?unit.armor/unit.spec.armor:unit.health/35};}
 
-  isHostile(u:SelectionTarget){if(this.facilityIffAcquired&&this.mission.facilityIffDisguise&&!isVehicle(u)&&'personId' in u&&this.mission.companions?.some(member=>member.personId===u.personId))return false;return u!==this.mounted&&u.iff!==this.iff;} // 6707 is a provisional Merc disguise, not a mission requirement.
+  isHostile(u:SelectionTarget){
+    if(this.facilityIffAcquired&&this.mission.facilityIffDisguise&&!isVehicle(u)&&'personId' in u&&this.mission.companions?.some(member=>member.personId===u.personId))return false;
+    if(u===this.mounted)return false;
+    const onFoot=!this.mounted&&!this.passenger&&!this.insideFacility;
+    if(onFoot)return !(this.mission.friendlyFactions??[this.mission.playerFaction]).includes(u.faction);
+    return u.iff!==this.iff;
+  }
   lineOfSight(a:Vec,b:Vec,ignore?:SelectionTarget){const dx=b.x-a.x,dz=b.z-a.z,dd=dx*dx+dz*dz,from={x:a.x,y:'y' in a&&typeof a.y==='number'?a.y:2,z:a.z},to={x:b.x,y:'y' in b&&typeof b.y==='number'?b.y:2,z:b.z};return !this.terrainObstacles.some(building=>building!==ignore&&crossesBuilding(a,b,building))&&!this.mission.rocks.some(r=>{const t=Math.max(0,Math.min(1,((r.x-a.x)*dx+(r.z-a.z)*dz)/(dd||1)));return Math.hypot(a.x+t*dx-r.x,a.z+t*dz-r.z)<r.r+ROCK_COVER_MARGIN;})&&!somePeakNearSegment(this.mission.terrain.peaks,a.x,a.z,b.x,b.z,0,peak=>peakSegmentContact(from,to,peak)!==null);}
   private collisionContacts=new Map<string,readonly string[]>();
+  private barrierContacts=new Set<string>();
+  private applyBarrierContact(actorId:string,barrierId:string,point:Vec,unit?:Unit){
+    const key=`${actorId}/${barrierId}`;if(this.barrierContacts.has(key))return;this.barrierContacts.add(key);
+    const position={...point,y:unit?unit.spec.height*.3:0};
+    if(unit)this.damage(unit,BARRIER_CONTACT_DAMAGE,'hull',position,undefined,'barrier');else this.damage(null,BARRIER_CONTACT_DAMAGE,'hull',position,undefined,'barrier');
+    this.emit({type:'barrier-contact',...(unit?{unit}:{}),position});
+  }
+  private clearBarrierContacts(actorId:string,touching:Set<string>){
+    const prefix=`${actorId}/`;for(const key of this.barrierContacts)if(key.startsWith(prefix)&&!touching.has(key))this.barrierContacts.delete(key);
+  }
   move(u:Vec,yaw:number,step:number){
     const destination={x:u.x+Math.sin(yaw)*step,z:u.z+Math.cos(yaw)*step},terrain=this.mission.terrain;
     const inside=(p:Vec)=>Math.abs(p.x)<=terrain.halfWidth&&p.z>=terrain.minZ&&p.z<=terrain.maxZ;
     if(!inside(destination))return;
     const vehicle=this.units.find(unit=>unit===u);
     if(!vehicle){
-      const soldier=this.soldiers.find(s=>s===u),position={x:u.x,z:u.z};let remaining={x:destination.x-u.x,z:destination.z-u.z};
+      const soldier=this.soldiers.find(s=>s===u),position={x:u.x,z:u.z},barrierTouches=new Set<string>();let remaining={x:destination.x-u.x,z:destination.z-u.z};
       for(let pass=0;pass<6;pass++){
-        const end={x:position.x+remaining.x,z:position.z+remaining.z};let first:{unit?:Unit;t:number;nx:number;nz:number}|null=null;
+        const end={x:position.x+remaining.x,z:position.z+remaining.z};let first:{unit?:Unit;t:number;nx:number;nz:number;barrierId?:string}|null=null;
         for(const unit of this.units){if(!unit.alive)continue;const boarding=soldier?.boardingTarget===unit.id||u===this.human&&(this.playerHawkRide(unit)||!unit.pilot||this.friendlyVehicle(unit)&&unit.iff===this.iff&&unit.spec.passengerCapacity>unit.passengers.length);const radius=boarding?Math.min(vehicleRadius(unit.kind)+.35,BOARDING_DISTANCE-.15):vehicleRadius(unit.kind)+.35;const contact=circleMotionContact(position,end,unit,radius);if(contact&&(!first||contact.t<first.t))first={unit,...contact};}
-        for(const obstacle of this.movementObstacles()){const contact=this.obstacleMotionContact(position,end,obstacle,2);if(contact&&(!first||contact.t<first.t))first=contact;}
+        for(const obstacle of this.movementObstacles()){const contact=this.obstacleMotionContact(position,end,obstacle,2);if(contact&&(!first||contact.t<first.t))first={...contact,...(obstacle.barrierId?{barrierId:obstacle.barrierId}:{})};}
         for(const rock of this.mission.rocks){const contact=circleMotionContact(position,end,rock,rock.r+2);if(contact&&(!first||contact.t<first.t))first=contact;}
         somePeakNearSegment(terrain.peaks,position.x,position.z,end.x,end.z,2,(peak)=>{const contact=peakMotionContact(position,end,peak,2);if(contact&&(!first||contact.t<first.t))first=contact;return false;});
         if(!first){Object.assign(position,end);break;}
         if(first.unit?.pilot&&(soldier?soldier.iff!==first.unit.iff&&this.friendlyVehicle(first.unit)!==this.friendlySoldier(soldier):u===this.human&&!this.friendlyVehicle(first.unit))){if(soldier)this.damageSoldier(soldier,soldier.health,{...position,y:0},first.unit);else if(u===this.human&&!this.occupiedContact(first.unit,false))this.damage(null,this.humanHealth);}
+        else if(first.unit?.pilot&&u===this.human&&singleSeatHawk(first.unit.kind))this.occupiedContact(first.unit,false);
         const fraction=Math.max(0,first.t-.001);position.x+=remaining.x*fraction;position.z+=remaining.z*fraction;
+        if(first.barrierId&&u===this.human){const key=`player/${first.barrierId}`;barrierTouches.add(key);this.applyBarrierContact('player',first.barrierId,position);}
         remaining={x:remaining.x*(1-fraction),z:remaining.z*(1-fraction)};const inward=remaining.x*first.nx+remaining.z*first.nz;
         if(inward<0){remaining.x-=inward*first.nx;remaining.z-=inward*first.nz;}if(Math.hypot(remaining.x,remaining.z)<1e-6)break;
       }
-      Object.assign(u,position);return;
+      Object.assign(u,position);if(u===this.human)this.clearBarrierContacts('player',barrierTouches);return;
     }
     const length=Math.abs(step);if(length<1e-9)return;
-    type Contact={t:number;nx:number;nz:number;key:string;actors:readonly string[];other?:Unit};
+    type Contact={t:number;nx:number;nz:number;key:string;actors:readonly string[];other?:Unit;barrierId?:string};
     const firstContact=(from:Vec,to:Vec)=>{
       let hit:Contact|null=null;
-      const take=(contact:{t:number;nx:number;nz:number}|null,key:string,actors:readonly string[],other?:Unit)=>{if(contact&&(!hit||contact.t<hit.t))hit={...contact,key,actors,other};};
+      const take=(contact:{t:number;nx:number;nz:number}|null,key:string,actors:readonly string[],other?:Unit,barrierId?:string)=>{if(contact&&(!hit||contact.t<hit.t))hit={...contact,key,actors,other,...(barrierId?{barrierId}:{})};};
       for(const other of this.units){if(other===vehicle||!other.alive)continue;
         const actors=[vehicle.id,other.id].sort();take(circleMotionContact(from,to,other,vehicleRadius(vehicle.kind)+vehicleRadius(other.kind)),JSON.stringify(actors),actors,other);
       }
@@ -1138,18 +1201,19 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
       for(const [i,rock] of this.mission.rocks.entries())take(circleMotionContact(from,to,rock,rock.r+2),`${vehicle.id}/rock/${i}`,[vehicle.id]);
       const clearance=buildingClearance(vehicle);
       somePeakNearSegment(terrain.peaks,from.x,from.z,to.x,to.z,clearance,(peak,i)=>{const footprint=peakFootprint(peak),padding=Math.max(clearance,peak.width/2+3-footprint.x,peak.depth/2+3-footprint.z);take(peakMotionContact(from,to,peak,padding),`${vehicle.id}/peak/${i}`,[vehicle.id]);return false;});
-      for(const b of this.movementObstacles(vehicle))take(this.obstacleMotionContact(from,to,b,buildingClearance(vehicle)),`${vehicle.id}/wall/${b.x}/${b.z}`,[vehicle.id]);
+      for(const b of this.movementObstacles(vehicle))take(this.obstacleMotionContact(from,to,b,buildingClearance(vehicle)),`${vehicle.id}/wall/${b.x}/${b.z}`,[vehicle.id],undefined,b.barrierId);
       return hit as Contact|null;
     };
-    const start={x:u.x,z:u.z},position={...start},touching=new Set<string>();let remaining={x:destination.x-start.x,z:destination.z-start.z},stopped=false;
+    const start={x:u.x,z:u.z},position={...start},touching=new Set<string>(),barrierTouches=new Set<string>();let remaining={x:destination.x-start.x,z:destination.z-start.z},stopped=false;
     for(let pass=0;pass<6;pass++){
       const end={x:position.x+remaining.x,z:position.z+remaining.z},hit=firstContact(position,end);
       if(!hit){if(inside(end))Object.assign(position,end);break;}
       touching.add(hit.key);const magnitude=Math.hypot(remaining.x,remaining.z),inward=-(remaining.x*hit.nx+remaining.z*hit.nz),incidence=inward/(magnitude||1),fraction=Math.max(0,hit.t-.001);
       position.x+=remaining.x*fraction;position.z+=remaining.z*fraction;
+      if(hit.barrierId&&vehicle===this.mounted){const key=`${vehicle.id}/${hit.barrierId}`;barrierTouches.add(key);this.applyBarrierContact(vehicle.id,hit.barrierId,position,vehicle);}
       // A broad frontal impact stops; a shallow contact retains its tangent motion.
       if(incidence>=.75){
-        if(!this.collisionContacts.has(hit.key)&&Math.max(Math.abs(vehicle.speed),length/.05)>=2){this.emit({type:'vehicle-contact',unit:vehicle,otherUnitId:hit.other?.id,position:{...position,y:vehicle.spec.height*.3}});}
+        if(!hit.barrierId&&!this.collisionContacts.has(hit.key)&&Math.max(Math.abs(vehicle.speed),length/.05)>=2){this.emit({type:'vehicle-contact',unit:vehicle,otherUnitId:hit.other?.id,position:{...position,y:vehicle.spec.height*.3}});}
         this.collisionContacts.set(hit.key,hit.actors);stopped=true;break;
       }
       remaining={x:remaining.x*(1-fraction),z:remaining.z*(1-fraction)};
@@ -1157,6 +1221,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
       if(Math.hypot(remaining.x,remaining.z)<1e-5)break;
     }
     for(const [key,actors] of this.collisionContacts)if(actors.includes(vehicle.id)&&!touching.has(key))this.collisionContacts.delete(key);
+    this.clearBarrierContacts(vehicle.id,barrierTouches);
     Object.assign(u,position);
     vehicle.speed=stopped?0:vehicle.speed*Math.min(1,distance(start,position)/length);if(vehicle===this.mounted)this.speed=vehicle.speed;
   }
@@ -1179,7 +1244,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     u.slotAmmo[index]!--;const gun=this.weapons.guns[weapon as MachineGun];arm(this.weaponInterval(u,weapon));if(gun.projectileSpeed!==undefined){this.fireMachineGunProjectile(u,weapon as MachineGun,from,end);return;}
     const damage=this.weapons.guns[weapon as MachineGun].damage;
     for(const muzzle of this.weaponOrigins(u,weapon,from,slot-1)){
-      const structure=this.facilityShot(muzzle,end,.2);if(structure){this.damageFacility(structure.facility,damage,structure.point);this.acquireHitTarget(structure.facility);this.emit({type:'shot',unit:u,from:muzzle,to:structure.point,weapon,position:muzzle});continue;}
+      const structure=this.facilityShot(muzzle,end,.2);if(structure){this.damageFacility(structure.facility,damage,structure.point,u,true);this.acquireHitTarget(structure.facility);this.emit({type:'shot',unit:u,from:muzzle,to:structure.point,weapon,position:muzzle});continue;}
       let block=1;
       for(const obstacle of this.terrainObstacles){const t=buildingContact(muzzle,end,obstacle,.2);if(t!==null)block=Math.min(block,t);}
       for(const rock of this.mission.rocks){const t=rockSegmentContact(muzzle,end,rock,.2);if(t!==null)block=Math.min(block,t);}
@@ -1254,8 +1319,18 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     }
     if(this.mission.footWeapons?.laserSite){const before=this.laserSiteCooldown;this.laserSiteCooldown=Math.max(0,before-dt);if(before>0&&this.laserSiteCooldown===0&&!this.mounted&&!this.flight)this.emit({type:'foot-ready',weapon:'LaserSite'});}
   }
-  damageFacility(facility:Facility,amount:number,position:Point3){
+  private noteFacilityStrike(facility:Facility,attacker:CombatTarget|null){
+    for(const assault of this.mission.assaults??[]){
+      if(assault.retaliateOnFacilityHitId!==facility.id||assault.unlessEliminatedUnitId&&this.eliminated(assault.unlessEliminatedUnitId))continue;
+      const unit=this.units.find(item=>item.id===assault.unitId&&item.alive&&item.pilot);
+      if(!unit)continue;
+      unit.alert=true;this.rememberAggressor(unit,attacker);
+      if(assault.retaliateOnFacilityHitDuration!==undefined&&unit.iff===this.iff&&this.confusedReturnFire.has(unit))unit.aggressorUntil=this.time+assault.retaliateOnFacilityHitDuration;
+    }
+  }
+  damageFacility(facility:Facility,amount:number,position:Point3,attacker:CombatTarget|null=null,playerStrike=false){
     if(!facility.alive||amount<=0)return;
+    if(playerStrike)this.noteFacilityStrike(facility,attacker);
     facility.health=Math.max(0,facility.health-amount);
     this.emit({type:'facility-hit',facility,position});
     if(facility.health===0){if(this.insideFacility===facility)this.eject('ground');facility.alive=false;facility.pilot=false;
@@ -1303,7 +1378,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     const end={x:from.x+direction.x*site.range,y:from.y+direction.y*site.range,z:from.z+direction.z*site.range};
     const hit=this.facilityShot(from,end,.2),listed=!!hit&&site.facilityIds.includes(hit.facility.id);
     this.emit({type:'shot',unit,from,to:hit?.point??end,weapon:'LaserSite',position:from});
-    if(listed&&hit)this.damageFacility(hit.facility,hit.facility.health,hit.point);
+    if(listed&&hit)this.damageFacility(hit.facility,hit.facility.health,hit.point,unit,true);
   }
   // One trigger removes the listed facility's remaining health. Unlisted buildings, a blocked ray, and a shot past range stay intact. This does not script-kill a companion.
   private fireFootLaserSite(){
@@ -1314,7 +1389,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     const end={x:from.x+direction.x*site.range,y:from.y+direction.y*site.range,z:from.z+direction.z*site.range};
     const hit=this.facilityShot(from,end,.2),listed=!!hit&&site.facilityIds.includes(hit.facility.id);
     this.emit({type:'shot',from,to:hit?.point??end,weapon:'LaserSite',position:from});
-    if(listed&&hit)this.damageFacility(hit.facility,hit.facility.health,hit.point);
+    if(listed&&hit)this.damageFacility(hit.facility,hit.facility.health,hit.point,null,true);
   }
   private fireFoot(slot:number){
     if(slot===3){this.fireFootEgger();return;}
@@ -1335,7 +1410,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
   private missileOrigin(unit:Unit,weapon:MissileWeapon,side:number):Point3{
     if(unit.kind==='union-assault'){const mount=VEHICLE_SHAPES['union-assault'].weapon,forward=mount.z+mount.d/2,offset=(weapon==='VISOM'?1:-1)*mount.x*.45;return {x:unit.x+Math.sin(unit.aim)*forward+Math.cos(unit.aim)*offset,y:unit.hoverHeight+unit.spec.height*.6+mount.y,z:unit.z+Math.cos(unit.aim)*forward-Math.sin(unit.aim)*offset};}
     if(unit.kind==='scorp-rocket-tower'||unit.kind==='darken-rocket-tower'||unit.kind==='merc-rocket-tower'){
-      const ports=unit.kind==='darken-rocket-tower'?DARKEN_ROCKET_TOWER_PORTS:SCORP_ROCKET_TOWER_PORTS;
+      const ports=unit.kind==='darken-rocket-tower'?DARKEN_ROCKET_TOWER_PORTS:unit.kind==='merc-rocket-tower'?MERC_ROCKET_TOWER_PORTS:SCORP_ROCKET_TOWER_PORTS;
       const port=ports[(this.rocketPortIndex.get(unit)??0)%ports.length]!;
       const yaw=unit.kind==='darken-rocket-tower'?unit.yaw:unit.aim;
       return {x:unit.x+Math.cos(yaw)*port.x+Math.sin(yaw)*port.z,y:unit.hoverHeight+port.y,z:unit.z-Math.sin(yaw)*port.x+Math.cos(yaw)*port.z};
@@ -1412,7 +1487,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
       if(first!==Infinity){
         Object.assign(p,{x:from.x+(to.x-from.x)*first,y:from.y+(to.y-from.y)*first,z:from.z+(to.z-from.z)*first});
         if(hit){if(p.playerOwned)this.beginBridgeCombat(hit);this.lureImpact(hit,p);}
-        if(hitFacility){if(p.weapon==='EGGER'||p.weapon==='GASHR')this.facilityCrewHit(hitFacility,p.weapon==='EGGER');else this.damageFacility(hitFacility,p.weapon==='PRIF44'?p.facilityDamage??p.damage:p.damage,{x:p.x,y:p.y,z:p.z});}
+        if(hitFacility){if(p.weapon==='EGGER'||p.weapon==='GASHR')this.facilityCrewHit(hitFacility,p.weapon==='EGGER');else this.damageFacility(hitFacility,p.weapon==='PRIF44'?p.facilityDamage??p.damage:p.damage,{x:p.x,y:p.y,z:p.z},ownerCombat??null,p.playerOwned);}
         else if(hitSoldier)this.damageSoldier(hitSoldier,p.weapon==='PRIF44'||p.weapon in this.weapons.guns||isLaser(p.weapon)?p.infantryDamage??p.damage:hitSoldier.health,{x:p.x,y:p.y,z:p.z},ownerCombat??null);else if(p.weapon==='EGGER'){if(hit){if(p.playerOwned)this.notePlayerStrike(hit);this.killVehicleCrew(hit);}}else if(p.weapon==='GASHR'){if(hit)this.applyGashrHit(hit,!!p.playerOwned);}else if(hit!==undefined)this.damage(hit,hit===null?(p.weapon==='PRIF44'||p.weapon in this.weapons.guns||isLaser(p.weapon)?p.infantryDamage??p.damage:this.humanHealth):p.damage,part,{x:p.x,y:p.y,z:p.z},ownerCombat,p.weapon);
         this.damageInfantryBlast(p,owner);
         if(p.playerOwned)this.acquireHitTarget(hitFacility??hitSoldier??hit);
@@ -1440,7 +1515,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
   }
 
   private occupiedContact(unit:Unit,moving:boolean){
-    if(unit.spec.passengerCapacity<=0)return false;
+    if(unit.spec.passengerCapacity<=0&&!singleSeatHawk(unit.kind))return false;
     const entered=this.occupiedContacts.get(unit.id);
     if(entered===undefined){this.occupiedContacts.set(unit.id,this.time);this.emit({type:'occupied-contact',unit});}
     else if(entered<this.time&&moving)this.damage(null,this.humanHealth);
@@ -1550,7 +1625,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
       if(facility&&escort&&distance(facility,escort)<=objective.radius)this.completedEscorts.add(objective.id);
     }
     for(const objective of this.objectiveStates)if(objective.type==='defend'&&objective.done)this.securedDefenses.add(objective.id);
-    if(this.status==='running'&&this.mission.objectives.some(o=>o.type==='defend'&&!this.securedDefenses.has(o.id)&&o.targetIds.some(id=>!this.selectionTargets.some(t=>t.id===id&&t.alive))||o.type==='board-player'&&this.soldiers.some(s=>s.personId===o.personId&&!s.alive)||o.type==='escort-facility'&&!this.completedEscorts.has(o.id)&&(this.units.some(u=>u.personId===o.personId)||this.soldiers.some(s=>s.personId===o.personId))&&!this.units.some(u=>u.personId===o.personId&&u.alive&&u.pilot)&&!this.soldiers.some(s=>s.personId===o.personId&&s.alive))){this.status='lost';this.releaseGuidance('destroyed');this.emit({type:'lose'});}
+    if(this.status==='running'&&this.mission.objectives.some(o=>o.type==='defend'&&!this.securedDefenses.has(o.id)&&o.targetIds.some(id=>!this.selectionTargets.some(t=>t.id===id&&t.alive))||o.type==='board-player'&&this.soldiers.some(s=>s.personId===o.personId&&!s.alive)||o.type==='meet-person'&&this.soldiers.some(s=>s.personId===o.personId&&!s.alive)||o.type==='escort-facility'&&!this.completedEscorts.has(o.id)&&(this.units.some(u=>u.personId===o.personId)||this.soldiers.some(s=>s.personId===o.personId))&&!this.units.some(u=>u.personId===o.personId&&u.alive&&u.pilot)&&!this.soldiers.some(s=>s.personId===o.personId&&s.alive))){this.status='lost';this.releaseGuidance('destroyed');this.emit({type:'lose'});}
     if(this.status==='running'&&this.mission.noCompanionCasualties&&this.mission.companions?.some(member=>this.soldiers.some(soldier=>soldier.personId===member.personId&&!soldier.alive))){this.status='lost';this.releaseGuidance('destroyed');this.emit({type:'lose'});}
     if(this.ionImpactAt!==null&&this.status==='running'&&!this.ionImpactSurvived){this.status='lost';this.releaseGuidance('destroyed');this.emit({type:'lose'});}
     const complete=this.mission.completionEnabled!==false&&this.objectiveStates.length>0&&this.objectiveStates.every(o=>o.optional||o.done);
@@ -1579,7 +1654,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     const fireDown=[input.fire1,input.fire2,!!input.fire3,!!input.fire4],firePressed=fireDown.map((down,i)=>down&&!this.fireHeld[i]);this.fireHeld=fireDown;
     for(const soldier of this.soldiers)if(soldier.insideFacility){const facility=this.facilities.find(f=>f.id===soldier.insideFacility);if(facility?.alive){soldier.x=facility.x;soldier.z=facility.z;}else if(soldier.alive){soldier.health=0;soldier.alive=false;}}
     for(const soldier of this.soldiers)if(soldier.boardingTarget){const carrier=this.units.find(u=>u.id===soldier.boardingTarget);if(!this.validBoarding(soldier,carrier))this.cancelBoarding(soldier);}
-    const previousHuman={x:this.human.x,y:this.flight?.altitude??0,z:this.human.z},previousUnits=new Map(this.units.map(u=>[u.id,{x:u.x,z:u.z}]));for(const [id] of this.occupiedContacts){const unit=this.units.find(u=>u.id===id);if(this.mounted||this.passenger||!unit?.alive||!unit.pilot||this.friendlyVehicle(unit)||!this.passengerContact(unit,unit,previousHuman,previousHuman))this.occupiedContacts.delete(id);}this.updateFootCooldown(dt);const stopPressed=input.stop&&!this.stopHeld;this.stopHeld=input.stop;const centerPressed=!!input.center&&!this.centerHeld;this.centerHeld=!!input.center;if(this.selected&&!this.target)this.clearTarget();
+    const previousHuman={x:this.human.x,y:this.flight?.altitude??0,z:this.human.z},previousUnits=new Map(this.units.map(u=>[u.id,{x:u.x,z:u.z}]));for(const [id] of this.occupiedContacts){const unit=this.units.find(u=>u.id===id);if(this.mounted||this.passenger||!unit?.alive||!unit.pilot||this.friendlyVehicle(unit)&&!singleSeatHawk(unit.kind)||!this.passengerContact(unit,unit,previousHuman,previousHuman))this.occupiedContacts.delete(id);}this.updateFootCooldown(dt);const stopPressed=input.stop&&!this.stopHeld;this.stopHeld=input.stop;const centerPressed=!!input.center&&!this.centerHeld;this.centerHeld=!!input.center;if(this.selected&&!this.target)this.clearTarget();
     if(this.checkCrush(previousHuman,previousUnits))return;
     if(this.guidedMissileId!==null&&!this.guidedMissile)this.releaseGuidance('unavailable');
     const guiding=!!this.guidedMissile,manualAim=manualAimFor(this.mounted?.kind);
@@ -1607,11 +1682,11 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
       if(!guiding){if(input.left||input.right||input.lookUp||input.lookDown)this.tracking=false;
       if(this.tracking){const t=this.target;if(t){const delta=angle(Math.atan2(t.x-u.x,t.z-u.z)-u.aim);const rate=u.spec.category==='tower'?MANUAL_AIM.towerTracking:1.3;this.aimBy(Math.max(-dt*rate,Math.min(dt*rate,delta)));this.pitch=this.clampPlayerPitch(this.pitch+Math.max(-dt,Math.min(dt,this.targetElevation(t)-this.pitch)));}}
       u.aimPitch=this.pitch;
-    }}else if(!this.passenger&&!this.insideFacility){this.humanYaw+=turn;if(this.flight){this.speed=Math.hypot(this.flight.vx,this.flight.vz);this.flight=this.advanceFlight(this.human,this.flight,dt);}else{if(this.kneeling&&(input.forward||input.back||input.boost))this.kneeling=false;if(input.stop){if(stopPressed&&this.throttle!==0)this.emit({type:'stop'});this.throttle=0;}
+    }}else if(!this.passenger&&!this.insideFacility){this.humanYaw+=turn;if(this.flight){this.speed=Math.hypot(this.flight.vx,this.flight.vz);this.flight=this.advanceFlight(this.human,this.flight,dt);}else{if(input.forward||input.back||input.boost){this.prone=false;this.kneeling=false;}if(input.stop){if(stopPressed&&this.throttle!==0)this.emit({type:'stop'});this.throttle=0;}
       else if(input.back)this.throttle=0;
       else if(input.boost){if(this.throttle!==1)this.emit({type:'boost'});this.throttle=1;}
       const direction=input.stop?0:this.throttle===1?1:Number(input.forward)-Number(input.back);
-      const desired=direction*(this.throttle===1?infantryTopSpeed(this.mission.playerFaction):this.prone?INFANTRY_MOVEMENT.prone:INFANTRY_MOVEMENT.walk);
+      const desired=direction*(this.throttle===1?infantryTopSpeed(this.mission.playerFaction):INFANTRY_MOVEMENT.walk);
       this.moveInfantry(this.human,this.humanYaw,desired,dt);this.board();}}
     u=this.mounted;
     if(u)for(const soldier of this.soldiers)this.crushSoldier(soldier,{x:soldier.x,y:soldier.flight?.altitude??0,z:soldier.z},previousUnits.get(u.id)??u);
@@ -1654,6 +1729,10 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
       if(assault?.afterEliminateUnitId&&!this.eliminated(assault.afterEliminateUnitId)){this.coastVehicle(unit,dt);continue;}
       if(assault?.advanceTo&&!!assault.advanceAfterUnitIds?.length&&assault.advanceAfterUnitIds.every(id=>this.eliminated(id)&&(!assault.advanceAfterCrewsDefeated||!this.soldiers.some(soldier=>soldier.alive&&(soldier.originVehicleId??soldier.sourceVehicle)===id)))){unit.alert=false;this.aiFocus.delete(unit.id);if(this.claimHolding(unit)){unit.speed=0;continue;}this.followAlly(unit,assault.advanceTo,`advance:${unit.id}`,assault.advanceTo,dt);continue;}
       if(assault&&!this.assaultBegun(assault,unit)&&!this.activeAggressor(unit)){this.coastVehicle(unit,dt);continue;}
+      if(assault?.holdAfterApproach&&distance(unit,this.player)<=spec.ai.stopDistance)this.assaultApproachesArrived.add(unit.id);
+      const approachHeld=assault?.holdAfterApproach===true&&this.assaultApproachesArrived.has(unit.id);
+      if(approachHeld)unit.speed=0;
+      if(assault?.approachEvenIfFriendly&&unit.iff===this.iff){unit.alert=false;this.aiFocus.delete(unit.id);if(!approachHeld)this.followAlly(unit,this.player,`friendly-approach:${unit.id}`,this.player,dt);continue;}
       const assaultTarget=assault?this.selectionTargets.find(t=>t.id===assault.targetId&&t.alive&&t.iff!==unit.iff&&(!isVehicle(t)||t.pilot)):undefined;
       if(assaultTarget)unit.alert=true;
       this.activeAggressor(unit);
@@ -1690,12 +1769,25 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
       unit.phase+=dt;const bearing=Math.atan2(position.x-unit.x,position.z-unit.z);
       const rally=assault?.rally;if(rally&&distance(unit,rally)<=ASSAULT_RALLY_ARRIVE)this.rallyArrived.add(unit.id);
       const rallying=!!rally&&target===assaultTarget&&!this.rallyArrived.has(unit.id);
-      if(this.confusedReturnFire.has(unit)){this.coastVehicle(unit,dt);if(spec.category!=='tower')unit.yaw+=aiTurnStep(unit.kind,angle(bearing-unit.yaw),dt);}
+      if(this.confusedReturnFire.has(unit)){
+        const advancing=!!assault?.retaliateOnFacilityHitId&&retaliatingToPlayer&&dist>spec.ai.stopDistance;
+        const routed=advancing&&this.navigateEnemy(unit,position,target,dt);
+        if(advancing&&!routed){
+          unit.yaw+=aiTurnStep(unit.kind,angle(bearing-unit.yaw),dt,true);
+          const desiredSpeed=spec.speed*mobilityMultiplier(unit.parts)/3.6;
+          unit.speed=accelerateSpeed(unit.speed,desiredSpeed,dt,unit.kind);this.move(unit,unit.yaw,unit.speed*dt);
+        }else if(!advancing)this.coastVehicle(unit,dt);
+        if(spec.category!=='tower'&&(!advancing||routed))unit.yaw+=aiTurnStep(unit.kind,angle(bearing-unit.yaw),dt);
+      }
       else if(rallying)this.followAlly(unit,rally,`rally:${unit.id}`,rally,dt);
       else{
-      const fixedFirePosition=!ramPlayer&&spec.torsoLimit===0&&(target||playerNearby||retaliatingToPlayer)&&dist>Math.max(25,spec.ai.stopDistance*.75)&&dist<Math.min(spec.ai.detection,120)&&this.clearAIShot(unit,{x:unit.x,y:unit.spec.height*.6,z:unit.z},{x:position.x,y:target?targetHeight(target):this.eyeHeight,z:position.z},target);
+      const fixedFirePosition=!assault?.holdAfterApproach&&!ramPlayer&&spec.torsoLimit===0&&(target||playerNearby||retaliatingToPlayer)&&dist>Math.max(25,spec.ai.stopDistance*.75)&&dist<Math.min(spec.ai.detection,120)&&this.clearAIShot(unit,{x:unit.x,y:unit.spec.height*.6,z:unit.z},{x:position.x,y:target?targetHeight(target):this.eyeHeight,z:position.z},target);
       if(fixedFirePosition){this.coastVehicle(unit,dt);unit.yaw+=aiTurnStep(unit.kind,angle(bearing-unit.yaw),dt);}
-      const routed=!!fixedFirePosition||!ramPlayer&&this.navigateEnemy(unit,position,target,dt);
+      let routed=approachHeld||!!fixedFirePosition;
+      if(!routed&&!ramPlayer){
+        if(assault?.holdAfterApproach){this.followAlly(unit,position,`approach:${unit.id}`,this.player,dt);routed=true;}
+        else routed=this.navigateEnemy(unit,position,target,dt);
+      }
       if(!routed){const strafe=unit.lured?0:spec.ai.keepMoving?spec.ai.strafe:Math.sin(unit.phase*.8)*spec.ai.strafe;
         const desired=bearing+(dist>95?strafe*.28:strafe);unit.yaw+=aiTurnStep(unit.kind,angle(desired-unit.yaw),dt,true);
         const holdingForVisom=this.waitingForLure(unit)&&unit.aggressorId===null,moving=ramPlayer||!holdingForVisom&&(dist>spec.ai.stopDistance||spec.ai.keepMoving),desiredSpeed=moving?spec.speed*mobilityMultiplier(unit.parts)/3.6:0;
@@ -1727,7 +1819,13 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     if(this.passenger){if(!this.units.includes(this.passenger)||!this.passenger.alive)this.exitPassenger();else{this.human={x:this.passenger.x,z:this.passenger.z};this.speed=this.passenger.speed;}}
     for(const soldier of this.soldiers)if(soldier.passengerOf){const carrier=this.units.find(u=>u.id===soldier.passengerOf);if(carrier?.alive){soldier.x=carrier.x;soldier.z=carrier.z;}else if(carrier)this.exitPassenger(soldier);else soldier.passengerOf=undefined;}
     for(const soldier of this.soldiers)if(soldier.driverOf&&soldier.alive){const carrier=this.units.find(u=>u.id===soldier.driverOf);if(carrier?.alive&&carrier.pilot){soldier.x=carrier.x;soldier.z=carrier.z;soldier.iff=carrier.iff;}else{soldier.driverOf=undefined;soldier.flight=carrier?.spec.ejectionSeat===false?null:this.launchFrom(carrier?.spec.height??3,soldier.yaw,carrier?.x??soldier.x,carrier?.z??soldier.z);}}
+    for(const objective of this.mission.objectives)if(objective.type==='meet-person'&&!this.metPersonObjectives.has(objective.id)){
+      const person=this.soldiers.find(soldier=>soldier.personId===objective.personId&&soldier.alive&&!soldier.flight&&!isEmbarked(soldier));
+      if(person&&distance(this.player,person)<=objective.range)this.metPersonObjectives.add(objective.id);
+    }
     for(const waypoint of this.mission.waypoints)if(distance(this.player,waypoint)<waypoint.radius){if(!this.reachedWaypoints.has(waypoint.id)){this.reachedWaypoints.add(waypoint.id);this.waypoint=true;const next=this.guideReachedWaypoint(waypoint.id);this.emit({type:'waypoint',text:next===undefined?undefined:String(next)});}this.collectSupply(waypoint.id);}
+    this.tickCompanionSabotage(dt);
+    this.tickReinforcementTriggers();
     this.tickRendezvous();
     if(u&&u===this.mounted&&u.alive){const level=Math.min(...PARTS.map(part=>u.parts[part]))<=PART_DAMAGE_THRESHOLDS.critical?2:u.shield<u.spec.shield*.25?1:0,raised=level>this.warningLevel;if(raised)this.warningLevel=level;if(raised&&level===2)this.emit({type:'warning',unit:u,text:'ダメージクリティカル'});else if(this.pendingDamageWarning===u)this.emit({type:'warning',unit:u,text:'ダメージ'});else if(raised)this.emit({type:'warning',unit:u,text:'シールド低下、減速してください'});}this.pendingDamageWarning=null;
     this.tickFacilityMarks(dt,input);
@@ -1736,6 +1834,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
       if(runner?.alive&&runner.pilot&&this.bridgeEscapedAt===null&&distance(runner,escape.exit)<=18){this.bridgeEscapedAt=this.time;this.raisedBridges.add(escape.bridgeId);this.emit({type:'bridge-raised'});}
       if(this.bridgeEscapedAt!==null&&this.time-this.bridgeEscapedAt>=escape.loseDelay){this.status='lost';this.lossReason='bridge-escaped';this.releaseGuidance('bridge-escaped');this.emit({type:'lose',text:'bridge-escaped'});return;}
     }
+    this.tickSortieOccupation();if(this.status!=='running')return;
     this.resolveObjectives();
   }
 }

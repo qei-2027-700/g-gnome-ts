@@ -1,7 +1,7 @@
 import type {Companion,Localized} from './content/missions/types.ts';
 import type {Simulation} from './simulation/simulation.ts';
 import type {AllyCommand,RadioRecipient,RadioFailure,OrderResult} from './simulation/ally-orders.ts';
-type RecipientKey={personId:string;key:string};
+type RecipientKey={personId:string;key:string;radioEnabled?:boolean};
 export type RadioAction={kind:'select';recipient:RadioRecipient}|{kind:'send';recipient:RadioRecipient;command:AllyCommand}|{kind:'signal'};
 export class RadioMenu {
  isOpen=false;recipient:RadioRecipient|null=null;
@@ -10,9 +10,10 @@ export class RadioMenu {
  select(recipient:RadioRecipient){this.begin(recipient);}
  key(code:string,members:readonly RecipientKey[],repeat=false):RadioAction|undefined{
   if(repeat)return;
-  if(!this.isOpen){const recipient=code==='F1'?'all':members.find(m=>m.key===code)?.personId;if(!recipient)return;this.begin(recipient);return {kind:'select',recipient};}
-  if(this.recipient===null){const recipient=code==='F1'?'all':members.find(m=>m.key===code)?.personId;if(!recipient)return;this.recipient=recipient;return {kind:'select',recipient};}
-  const switched=members.find(m=>m.key===code&&code!=='F4');if(switched){this.recipient=switched.personId;return {kind:'select',recipient:this.recipient};}
+  const radioMembers=members.filter(member=>member.radioEnabled!==false);
+  if(!this.isOpen){const recipient=code==='F1'?'all':radioMembers.find(m=>m.key===code)?.personId;if(!recipient)return;this.begin(recipient);return {kind:'select',recipient};}
+  if(this.recipient===null){const recipient=code==='F1'?'all':radioMembers.find(m=>m.key===code)?.personId;if(!recipient)return;this.recipient=recipient;return {kind:'select',recipient};}
+  const switched=radioMembers.find(m=>m.key===code&&code!=='F4');if(switched){this.recipient=switched.personId;return {kind:'select',recipient:this.recipient};}
   const command=code==='F1'?'attack':code==='F4'?'board':code==='F6'?'disembark':code==='F5'?'follow':code==='F7'?'hold':undefined;
   if(command)return {kind:'send',recipient:this.recipient,command};
   if(code==='F9')return {kind:'signal'};
@@ -20,7 +21,7 @@ export class RadioMenu {
 }
 
 export function radioCallout(members:readonly Companion[],recipient:RadioRecipient|null):Localized|undefined{
- return recipient&&recipient!=='all'?members.find(m=>m.personId===recipient)?.name:{ja:'通信',en:'Communications'};
+ return recipient&&recipient!=='all'?members.find(m=>m.personId===recipient&&m.radioEnabled!==false)?.name:{ja:'通信',en:'Communications'};
 }
 
 export function radioFailureText(reason:string|undefined,locale:'ja'|'en'){

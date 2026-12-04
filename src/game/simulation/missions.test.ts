@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Simulation,makeUnit,distance,targetName,AI_TARGET_SETTLE,type Input} from './simulation.ts';
+import {Simulation,makeUnit,distance,targetName,AI_TARGET_SETTLE,BARRIER_CONTACT_DAMAGE,type Input} from './simulation.ts';
 import {DEFAULT_MISSION,MISSIONS,type MissionDefinition} from '../content/missions/index.ts';
 import {UNION_ROCKET_WEAK_HOMING_SCALE,VEHICLES} from '../content/vehicles.ts';
 import {LASERS,INFANTRY_LASER_SITE,INFANTRY_WEAPONS} from '../content/weapons.ts';
@@ -29,7 +29,259 @@ import {MISSION_3_2} from '../content/missions/mission-3-2.ts';
 import {MAP_3_2_POINTS,map32PixelToWorld} from '../content/missions/mission-3-2-map.ts';
 import {MISSION_3_1} from '../content/missions/mission-3-1.ts';
 import {MAP_3_1_POINTS,MAP_3_1_SOURCE,map31PixelToWorld} from '../content/missions/mission-3-1-map.ts';
+import {MISSION_2_1} from '../content/missions/mission-2-1.ts';
+import {MAP_2_1_POINTS,MAP_2_1_SOURCE,map21PixelToWorld} from '../content/missions/mission-2-1-map.ts';
+import {MISSION_2_3} from '../content/missions/mission-2-3.ts';
+import {MAP_2_3_POINTS,MAP_2_3_RIDGES,MAP_2_3_SOURCE,map23PixelToWorld} from '../content/missions/mission-2-3-map.ts';
 const idle:Input={forward:false,back:false,left:false,right:false,boost:false,stop:false,fire1:false,fire2:false};
+test('2-1 traces the source landmarks and gives Kylie a separate single-seat HAWC',()=>{
+ const s=new Simulation('Easy',MISSION_2_1);
+ assert.deepEqual(MAP_2_1_SOURCE,{width:399,height:399,metersPerPixel:4});
+ assert.deepEqual(s.player,map21PixelToWorld(85,47));
+ assert.deepEqual(s.mission.waypoints.map(w=>({x:w.x,z:w.z})),[MAP_2_1_POINTS.waypoint1,MAP_2_1_POINTS.waypoint2,MAP_2_1_POINTS.rendezvous]);
+ const blocked=(point:{x:number;z:number})=>s.mission.terrain.peaks!.some(peak=>((point.x-peak.x)/(peak.width/2))**2+((point.z-peak.z)/(peak.depth/2))**2<1);
+ for(const point of Object.values(MAP_2_1_POINTS))assert.equal(blocked(point),false,`landmark is outside a ridge: ${JSON.stringify(point)}`);
+ assert.equal(s.units.find(unit=>unit.id==='player-hawk')?.pilot,false);
+ assert.equal(s.units.find(unit=>unit.id==='kylie-hawk')?.pilot,false);
+ assert.equal(s.units.find(unit=>unit.id==='player-hawk')?.spec.passengerCapacity,0);
+ assert.equal(s.units.find(unit=>unit.id==='kylie-hawk')?.spec.passengerCapacity,0);
+ assert.ok(distance(s.player,MAP_2_1_POINTS.hawk)<30);
+ s.human={...MAP_2_1_POINTS.hawk};assert.equal(s.board(),true);
+ for(let i=0;i<200&&!s.units.find(unit=>unit.id==='kylie-hawk')?.pilot;i++)s.tick(.05,idle);
+ assert.equal(s.soldiers.find(soldier=>soldier.personId==='kylie')?.driverOf,'kylie-hawk');
+ assert.equal(s.units.find(unit=>unit.id==='player-hawk')?.passengers.length,0);
+});
+
+test('2-1 encounter, passive tower rush, Kylie demolition and Union rendezvous complete in order',()=>{
+ const s=new Simulation('Easy',MISSION_2_1);s.human={...MAP_2_1_POINTS.hawk};assert.equal(s.board(),true);
+ for(let i=0;i<200&&!s.units.find(unit=>unit.id==='kylie-hawk')?.pilot;i++)s.tick(.05,idle);
+ assert.equal(s.sendAllyOrder('kylie','follow',{followPlayer:true}).accepted[0],'kylie-hawk');
+ const hawk=s.mounted!;Object.assign(hawk,MAP_2_1_POINTS.waypoint1);s.tick(.05,idle);
+ assert.ok(s.events.some(event=>event.radioId==='kylie-spotted'));
+ for(const id of ['plaza-hawk-a','plaza-hawk-b'])s.damage(s.units.find(unit=>unit.id===id)!,100000);
+ assert.equal(s.objectiveStates.find(objective=>objective.id==='clear-plaza')?.done,true);
+ Object.assign(hawk,MAP_2_1_POINTS.waypoint2);Object.assign(s.units.find(unit=>unit.id==='kylie-hawk')!,MAP_2_1_POINTS.waypoint2);s.tick(.05,idle);
+ assert.equal(s.reachedWaypoints.has(2),true);
+ for(let i=0;i<220;i++)s.tick(.05,idle);
+ const rush=s.soldiers.filter(soldier=>soldier.id.startsWith('sortie-tower-rush-'));
+ assert.equal(rush.length,3);assert.ok(rush.every(soldier=>soldier.nonCombatant&&soldier.destinationUnitId==='empty-rocket'&&!soldier.alert));
+ for(const soldier of rush)s.damageSoldier(soldier,100,{x:soldier.x,y:1,z:soldier.z});
+ assert.equal(s.objectiveStates.find(objective=>objective.id==='stop-infantry')?.done,true);
+ for(let i=0;i<1800&&s.facilities.find(facility=>facility.id==='merc-armory')?.alive;i++)s.tick(.05,idle);
+ assert.equal(s.facilities.find(facility=>facility.id==='merc-armory')?.alive,false);
+ assert.equal(s.soldiers.find(soldier=>soldier.personId==='kylie')?.alive,true);
+ assert.equal(s.units.find(unit=>unit.id==='kylie-hawk')?.pilot,false);
+ Object.assign(hawk,MAP_2_1_POINTS.rendezvous);s.tick(.05,idle);
+ assert.equal(s.status,'won');
+});
+test('2-1 fails if a power-plant infantryman occupies the rocket tower',()=>{
+ const s=new Simulation('Easy',MISSION_2_1);s.human={...MAP_2_1_POINTS.hawk};assert.equal(s.board(),true);
+ for(const id of ['plaza-hawk-a','plaza-hawk-b'])s.damage(s.units.find(unit=>unit.id===id)!,100000);
+ Object.assign(s.mounted!,MAP_2_1_POINTS.waypoint2);s.tick(.05,idle);
+ for(let i=0;i<50&&!s.soldiers.some(soldier=>soldier.id.startsWith('sortie-tower-rush-'));i++)s.tick(.05,idle);
+ const soldier=s.soldiers.find(item=>item.id.startsWith('sortie-tower-rush-'))!,tower=s.units.find(unit=>unit.id==='empty-rocket')!;
+ assert.ok(soldier);Object.assign(soldier,{x:tower.x+1,z:tower.z+1});
+ for(let i=0;i<5&&s.status==='running';i++)s.tick(.05,idle);
+ assert.equal(s.status,'lost');assert.equal(s.lossReason,'tower-occupied');
+});
+test('2-3 maps the northern start, southwest waypoint and southern foot rendezvous on passable snow terrain',()=>{
+ const mission=MISSION_2_3,s=new Simulation('Easy',mission),source=MAP_2_3_SOURCE,cliffs=mission.terrain.cliffs!;
+ assert.ok(MISSIONS.some(item=>item.id==='2-3'));
+ assert.deepEqual(source,{imageWidth:802,imageHeight:752,x:40,y:40,width:378,height:398,step:12,metersPerPixel:4});
+ assert.deepEqual({x:s.player.x,z:s.player.z},MAP_2_3_POINTS.start);
+ const comm=s.facilities.find(facility=>facility.id==='merc-latlon')!,plant=s.facilities.find(facility=>facility.id==='merc-power-plant')!,tower=s.units.find(unit=>unit.id==='merc-rocket-tower')!,barrier=s.mission.groundShields![0]!;
+ assert.deepEqual({x:comm.x,z:comm.z},MAP_2_3_POINTS.commArray,'the Latlon sits east of waypoint 1 across the valley');
+ assert.ok(comm.x>MAP_2_3_POINTS.waypoint1.x&&comm.z<MAP_2_3_POINTS.waypoint1.z,'the Latlon is east and south of waypoint 1 across the valley');
+ assert.deepEqual({x:tower.x,z:tower.z},MAP_2_3_POINTS.rocketTower);
+ assert.deepEqual({x:plant.x,z:plant.z},MAP_2_3_POINTS.powerPlant);
+ assert.ok(tower.x>comm.x&&plant.x>tower.x,'the rocket tower and thinner plant sit to the right of the Latlon');
+ assert.ok(plant.z<tower.z&&distance(s.player,plant)>distance(s.player,tower),'the power plant is behind the rocket tower and farther from the north start');
+ assert.ok(distance(barrier,tower)<60&&distance(barrier,plant)<60,'the barrier is at the tower and plant approach');
+ const nearbyGuards=s.units.filter(unit=>unit.id.startsWith('merc-attack-'));
+ assert.equal(nearbyGuards.length,3);assert.ok(nearbyGuards.every(unit=>distance(unit,comm)<150),'all three Merc Assaults guard the Latlon from nearby open ground');assert.ok(nearbyGuards.every(unit=>distance(unit,MAP_2_3_POINTS.waypoint1)>unit.spec.ai.detection),'the guard group stays across the valley, outside the waypoint approach');
+ assert.equal(mission.terrain.biome,'snow');assert.equal(mission.terrain.weather,'clear');
+ assert.equal(cliffs,MAP_2_3_RIDGES);assert.ok(cliffs.length>40);
+ const blocked=(point:{x:number;z:number})=>cliffs.some(cliff=>Math.abs(point.x-cliff.x)<cliff.width/2&&Math.abs(point.z-cliff.z)<cliff.depth/2);
+ for(const point of Object.values(MAP_2_3_POINTS))assert.equal(blocked(point),false,`map marker is on open ground: ${JSON.stringify(point)}`);
+ const columns=Math.floor(source.width/source.step),rows=Math.floor(source.height/source.step);
+ const cellCenter=(col:number,row:number)=>map23PixelToWorld(source.x+(col+.5)*source.step,source.y+(row+.5)*source.step);
+ const cellOf=(pixel:{x:number;y:number})=>({col:Math.floor((pixel.x-source.x)/source.step),row:Math.floor((pixel.y-source.y)/source.step)});
+ const mercs=s.units.filter(unit=>unit.id.startsWith('merc-attack-'));
+ const start=cellOf({x:245,y:88}),goal=cellOf({x:132,y:315}),key=(col:number,row:number)=>`${col},${row}`;
+ const queue=[start],seen=new Set([key(start.col,start.row)]);
+ for(let i=0;i<queue.length;i++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+  const col=queue[i]!.col+dx,row=queue[i]!.row+dy,id=key(col,row);
+  const point=cellCenter(col,row);
+  if(col<0||row<0||col>=columns||row>=rows||seen.has(id)||blocked(point)||mercs.some(unit=>distance(point,unit)<unit.spec.ai.detection))continue;
+  seen.add(id);queue.push({col,row});
+ }
+ assert.ok(seen.has(key(goal.col,goal.row)),'a route reaches waypoint 1 outside Merc detection range');
+ assert.equal(mercs.length,3);assert.ok(mercs.every(unit=>!blocked(unit)));
+ const crossing=(()=>{
+  for(let row=0;row<rows;row++)for(let col=0;col<columns-1;col++){
+   const from=cellCenter(col,row),to=cellCenter(col+1,row);
+   if(blocked(from)||!blocked(to)||mission.units.some(unit=>Math.hypot(unit.x-from.x,unit.z-from.z)<60))continue;
+   return {from,to};
+  }
+  return null;
+ })();
+ assert.ok(crossing,'the traced ridge has an adjacent open cell');
+ const walker={...crossing.from};s.move(walker,Math.atan2(crossing.to.x-crossing.from.x,crossing.to.z-crossing.from.z),source.step*source.metersPerPixel);
+ assert.ok(Math.hypot(walker.x-crossing.from.x,walker.z-crossing.from.z)<source.step*source.metersPerPixel*.75,'movement stops before entering the ridge');
+ assert.deepEqual(mission.objectives.map(objective=>[objective.type,!!objective.optional]),[['reach',false],['meet-person',false],['eliminate',true],['eliminate',true]]);
+ assert.deepEqual(mission.waypoints[0],{id:1,...MAP_2_3_POINTS.waypoint1,radius:36});
+ const thaneSpawn=mission.personnel?.find(person=>person.personId==='thane');
+ assert.deepEqual({x:mission.player.x,z:mission.player.z},MAP_2_3_POINTS.start);
+ assert.ok(MAP_2_3_POINTS.start.z>MAP_2_3_POINTS.waypoint1.z,'the player starts north of waypoint 1');
+ assert.ok(MAP_2_3_POINTS.thane.z<MAP_2_3_POINTS.waypoint1.z,'Thane starts south of waypoint 1');
+ assert.deepEqual({x:thaneSpawn?.x,z:thaneSpawn?.z},MAP_2_3_POINTS.thane);
+ assert.equal(thaneSpawn?.facilityId,undefined);assert.equal(thaneSpawn?.boardingTargetId,undefined);
+ Object.assign(s.mounted!,MAP_2_3_POINTS.waypoint1);s.tick(.05,idle);
+ assert.equal(s.objectiveStates.find(objective=>objective.id==='reach-waypoint-1')?.done,true);
+ assert.equal(s.objectiveStates.find(objective=>objective.id==='meet-thane')?.done,false);
+ assert.equal(s.status,'running','reaching waypoint 1 does not substitute for meeting Thane');
+ Object.assign(s.mounted!,MAP_2_3_POINTS.thane);s.tick(.05,idle);
+ assert.equal(s.objectiveStates.find(objective=>objective.id==='meet-thane')?.done,true);
+ assert.equal(s.objectiveStates.find(objective=>objective.id==='merc-squad')?.done,false);
+ assert.equal(s.status,'won','meeting Thane succeeds without destroying the optional squad');
+ const failed=new Simulation('Easy',mission),thane=failed.soldiers.find(soldier=>soldier.personId==='thane')!;
+ thane.alive=false;failed.tick(.05,idle);assert.equal(failed.status,'lost','the required meeting cannot succeed after Thane dies');
+ const occupied=new Simulation('Easy',mission),boardedThane=occupied.soldiers.find(soldier=>soldier.personId==='thane')!;
+ boardedThane.passengerOf=occupied.mounted!.id;Object.assign(occupied.mounted!,MAP_2_3_POINTS.thane);occupied.tick(.05,idle);
+ assert.equal(occupied.objectiveStates.find(objective=>objective.id==='meet-thane')?.done,false,'meeting Thane aboard a vehicle does not count');
+ boardedThane.passengerOf=undefined;occupied.tick(.05,idle);
+ assert.equal(occupied.objectiveStates.find(objective=>objective.id==='meet-thane')?.done,true);
+ const unlistedMission=structuredClone(mission);unlistedMission.companions=unlistedMission.companions?.filter(member=>member.personId!=='thane');
+ const unlisted=new Simulation('Easy',unlistedMission);Object.assign(unlisted.mounted!,MAP_2_3_POINTS.waypoint1);unlisted.tick(.05,idle);
+ Object.assign(unlisted.mounted!,MAP_2_3_POINTS.thane);unlisted.tick(.05,idle);
+ assert.equal(unlisted.status,'won','meeting Thane does not require him to be a radio companion');
+});
+test('2-3 allows the player to enter the Merc Latlon communication array',()=>{
+ const s=new Simulation('Easy',MISSION_2_3),comm=s.facilities.find(facility=>facility.id==='merc-latlon')!;
+ if(s.mounted)s.eject('ground');
+ s.units=[];s.human={x:comm.x,z:comm.z};
+ assert.equal(comm.boardable,true);assert.ok(s.canBoard(comm));assert.ok(s.board());assert.equal(s.insideFacility,comm);
+});
+test('2-3 starts with the source HUD setup and Kylie gives one warning from her Sentry after three seconds',()=>{
+ const mission=MISSION_2_3,s=new Simulation('Easy',mission);
+ assert.equal(s.iff,'7513');
+ assert.equal(s.mounted?.ammunition.TCREAP,150);
+ assert.equal(mission.initialView,'first-person');
+ assert.equal(s.units.find(unit=>unit.id==='kylie-sentry')?.personId,'kylie');
+ assert.equal(s.units.find(unit=>unit.id==='kylie-sentry')?.kind,'union-sentry');
+ for(let i=0;i<59;i++)s.tick(.05,idle);
+ assert.equal(s.events.filter(event=>event.radioId==='kylie-incoming-contact').length,0);
+ s.tick(.05,idle);
+ assert.equal(s.events.filter(event=>event.type==='mission-radio'&&event.radioId==='kylie-incoming-contact').length,1);
+ assert.deepEqual(mission.radioTriggers?.find(cue=>cue.id==='kylie-incoming-contact')?.line,{ja:'長距離レーダーに、接近中の敵反応！かなり早いぞ',en:'Long-range radar! Enemy contacts closing in—moving fast!'});
+ for(let i=0;i<20;i++)s.tick(.05,idle);
+ assert.equal(s.events.filter(event=>event.type==='mission-radio'&&event.radioId==='kylie-incoming-contact').length,1);
+});
+test('2-3 Kylie starts in a Sentry, power plant grants enemy IFF and powers the barrier and rocket tower',()=>{
+ const s=new Simulation('Easy',MISSION_2_3),kylie=s.units.find(unit=>unit.id==='kylie-sentry')!,player=s.units.find(unit=>unit.id==='player-hawk')!,plant=s.facilities.find(facility=>facility.id==='merc-power-plant')!,tower=s.units.find(unit=>unit.id==='merc-rocket-tower')!,shield=s.mission.groundShields![0]!;
+ assert.equal(kylie.pilot,true);assert.equal(kylie.iff,'7513');
+ assert.equal(s.unitPowered(tower),true);
+ const walker={x:shield.x,z:shield.z-shield.depth/2-12};
+ s.move(walker,0,40);
+ assert.ok(walker.z<shield.z-shield.depth/2,'the active barrier blocks a crossing');
+ s.eject('ground');s.human={x:plant.x,z:plant.z};
+ assert.equal(s.board(),true);
+ assert.equal(s.insideFacility,plant);
+ assert.equal(s.iff,'7513');
+ assert.equal(player.iff,'5031');assert.equal(kylie.iff,'5031');
+ s.eject('ground');Object.assign(player,s.human);assert.equal(s.board(),true);assert.equal(s.mounted,player);
+ assert.equal(s.iff,'5031');assert.equal(s.enemies.length,0,'Merc units with matching mounted IFF are green on radar');
+ for(let i=0;i<30;i++)s.tick(.05,idle);
+ assert.equal(s.events.some(event=>event.type==='shot'&&event.unit?.spec.faction==='merc'),false,'Merc units do not attack while the player is mounted with their IFF');
+ s.damageFacility(plant,plant.health,{x:plant.x,y:plant.height/2,z:plant.z});
+ assert.equal(plant.alive,false);assert.equal(s.unitPowered(tower),false);
+ Object.assign(walker,{x:shield.x,z:shield.z-shield.depth/2-12});s.move(walker,0,40);
+ assert.ok(walker.z>shield.z+shield.depth/2,'destroying the plant removes the barrier collision');
+});
+test('active ground barriers damage direct player contact once until the player leaves',()=>{
+ const mounted=new Simulation('Easy',MISSION_2_3),shield=mounted.mission.groundShields![0]!,vehicle=mounted.mounted!,vehicleClearance=buildingClearance(vehicle);
+ mounted.mission.terrain.cliffs=[];mounted.mission.terrain.peaks=[];mounted.mission.rocks=[];
+ Object.assign(vehicle,{x:shield.x-40,z:shield.z-shield.depth/2-vehicleClearance-.05});
+ const shieldBefore=vehicle.shield;mounted.events=[];mounted.move(vehicle,0,1);
+ assert.equal(vehicle.shield,shieldBefore-BARRIER_CONTACT_DAMAGE);assert.equal(mounted.events.filter(event=>event.type==='barrier-contact').length,1);
+ mounted.move(vehicle,0,1);assert.equal(vehicle.shield,shieldBefore-BARRIER_CONTACT_DAMAGE,'remaining against the barrier does not repeat the damage');
+ mounted.move(vehicle,0,-1);mounted.move(vehicle,0,1);
+ assert.equal(vehicle.shield,shieldBefore-BARRIER_CONTACT_DAMAGE*2,'leaving and touching again causes another small hit');
+ assert.equal(mounted.events.filter(event=>event.type==='barrier-contact').length,2);
+ const infantry=new Simulation('Easy',MISSION_2_3),footShield=infantry.mission.groundShields![0]!;
+ infantry.mission.terrain.cliffs=[];infantry.mission.terrain.peaks=[];infantry.mission.rocks=[];infantry.eject('ground');
+ Object.assign(infantry.human,{x:footShield.x-40,z:footShield.z-footShield.depth/2-2-.05});const healthBefore=infantry.humanHealth;infantry.events=[];
+ infantry.move(infantry.human,0,1);
+ assert.equal(infantry.humanHealth,healthBefore-BARRIER_CONTACT_DAMAGE);assert.equal(infantry.events.filter(event=>event.type==='barrier-contact').length,1);
+});
+test('2-3 delays its starting TD and sends western reinforcements near Thane while the TD survives',()=>{
+ const s=new Simulation('Easy',MISSION_2_3),plant=s.facilities.find(facility=>facility.id==='merc-power-plant')!,guards=s.units.filter(unit=>unit.id.startsWith('merc-attack-')),td=s.units.find(unit=>unit.id==='merc-td-near-start')!,trigger=s.mission.reinforcementTriggers![0]!,waypoint=s.mission.waypoints.find(item=>item.id===trigger.waypointId)!;
+ assert.equal(td.kind,'merc-tactical');assert.ok(distance(td,s.player)>td.spec.ai.detection);assert.ok(distance(td,plant)>td.spec.ai.detection,'the starting TD does not block a visit to the power plant');assert.ok(td.x<s.player.x&&td.x<plant.x,'the TD is west of the direct route from the start to the power plant');
+ assert.equal(guards.length,3);assert.ok(guards.every(unit=>unit.kind==='merc-assault'));
+ assert.equal(s.units.filter(unit=>unit.id.startsWith('merc-west-')).length,0);
+ for(let i=0;i<60;i++)s.tick(.05,idle);
+ assert.equal(td.alert,false,'the distant starting TD does not begin combat immediately');
+ assert.equal(s.events.some(event=>event.type==='shot'&&event.unit===td),false);
+ s.time=90;s.tick(.05,idle);
+ assert.equal(s.units.filter(unit=>unit.id.startsWith('merc-west-')).length,0,'elapsed time alone does not spawn the western group');
+ Object.assign(s.mounted!,{x:waypoint.x,z:waypoint.z+trigger.range+1});s.tick(.05,idle);
+ assert.equal(s.units.filter(unit=>unit.id.startsWith('merc-west-')).length,0,'the group remains absent outside the approach radius');
+ Object.assign(s.mounted!,{x:waypoint.x,z:waypoint.z+trigger.range-1});s.tick(.05,idle);
+ const reinforcements=s.units.filter(unit=>unit.id.startsWith('merc-west-'));
+ assert.deepEqual(reinforcements.map(unit=>unit.kind),['merc-asv','merc-tactical','merc-tactical']);
+ assert.ok(reinforcements.every(unit=>unit.x<waypoint.x-250),'the group spawns at the far west edge, not beside the waypoint');
+ assert.ok(reinforcements.every(unit=>Math.abs(unit.z-waypoint.z)<100),'the group appears west of the waypoint');
+ assert.equal(s.reachedWaypoints.has(1),false,'reinforcements appear before waypoint arrival');
+ assert.equal(s.events.filter(event=>event.type==='mission-radio'&&event.radioId==='kylie-west-contacts').length,1,'Kylie warns as the western group begins its approach');
+ s.tick(.05,idle);
+ assert.ok(reinforcements.every(unit=>unit.alert),'the western units advance after appearing');
+ assert.equal(s.units.filter(unit=>unit.id.startsWith('merc-west-')).length,3,'the trigger only spawns once');
+ assert.ok(guards.every(unit=>!unit.alert),'the comm-array guards do not launch the TD-gated assault');
+ const quiet=new Simulation('Easy',MISSION_2_3),quietTd=quiet.units.find(unit=>unit.id==='merc-td-near-start')!;
+ const quietTrigger=quiet.mission.reinforcementTriggers![0]!,quietWaypoint=quiet.mission.waypoints.find(item=>item.id===quietTrigger.waypointId)!;
+ quiet.damage(quietTd,100000);
+ Object.assign(quiet.mounted!,{x:quietWaypoint.x,z:quietWaypoint.z+quietTrigger.range-1});quiet.tick(.05,idle);
+ assert.equal(quiet.units.filter(unit=>unit.id.startsWith('merc-west-')).length,0,'destroying the starting TD before the approach suppresses the group');
+ assert.equal(quiet.events.filter(event=>event.type==='mission-radio'&&event.radioId==='kylie-west-contacts').length,0,'Kylie does not report a group that did not spawn');
+ const approaching=new Simulation('Easy',MISSION_2_3),thane=approaching.soldiers.find(soldier=>soldier.personId==='thane')!;
+ approaching.changeIff('5031');approaching.mission.terrain.cliffs=[];approaching.mission.terrain.peaks=[];approaching.mission.rocks=[];
+ Object.assign(approaching.mounted!,{x:thane.x,z:thane.z});approaching.tick(.05,idle);
+ const matchingIff=approaching.units.filter(unit=>unit.id.startsWith('merc-west-')),distancesBefore=matchingIff.map(unit=>distance(unit,approaching.player));
+ assert.equal(matchingIff.length,3,'approaching Thane triggers the group outside the old waypoint radius');assert.ok(distance(approaching.player,waypoint)>120);assert.ok(matchingIff.every(unit=>unit.iff===approaching.iff));
+ for(let i=0;i<300;i++)approaching.tick(1/60,idle);
+ assert.ok(matchingIff.every((unit,index)=>distance(unit,approaching.player)<distancesBefore[index]!-10),'matching IFF does not stop the group from approaching');
+ assert.equal(approaching.events.some(event=>event.type==='shot'&&matchingIff.includes(event.unit)),false,'matching IFF prevents attacks while the group advances');
+ const holding=new Simulation('Easy',MISSION_2_3),holdingWaypoint=holding.mission.waypoints.find(item=>item.id===1)!,holdingThane=holding.soldiers.find(soldier=>soldier.personId==='thane')!;
+ holding.changeIff('5031');holding.mission.terrain.cliffs=[];holding.mission.terrain.peaks=[];holding.mission.rocks=[];
+ holding.units=holding.units.filter(unit=>unit.id==='player-hawk'||unit.id==='merc-td-near-start');
+ Object.assign(holding.mounted!,{x:holdingWaypoint.x,z:holdingWaypoint.z+100});holding.tick(.05,idle);
+ const westGroup=holding.units.filter(unit=>unit.id.startsWith('merc-west-'));assert.equal(westGroup.length,3);
+ for(let i=0;i<1800;i++)holding.tick(1/60,idle);
+ assert.ok(westGroup.every(unit=>distance(unit,holding.player)<=unit.spec.ai.stopDistance),'matching-IFF reinforcements approach to their normal engagement distance');
+ const heldPositions=westGroup.map(unit=>({x:unit.x,z:unit.z}));
+ Object.assign(holding.mounted!,{x:holdingThane.x,z:holdingThane.z});
+ for(let i=0;i<120;i++)holding.tick(1/60,idle);
+ assert.ok(westGroup.every((unit,index)=>distance(unit,heldPositions[index]!)<.1),'reinforcements hold position instead of following the player to Thane');
+ assert.equal(holding.reachedWaypoints.has(1),false,'the approach test does not complete the Thane rendezvous');
+ const disguised=new Simulation('Easy',MISSION_2_3),disguisedGuards=disguised.units.filter(unit=>unit.id.startsWith('merc-attack-')),disguisedComm=disguised.facilities.find(facility=>facility.id==='merc-latlon')!;
+ disguised.time=90;disguised.changeIff('5031');
+ disguised.damage(disguised.units.find(unit=>unit.id==='merc-td-near-start')!,100000);
+ disguised.damageFacility(disguisedComm,1,{x:disguisedComm.x,y:disguisedComm.height/2,z:disguisedComm.z},null,true);
+ assert.ok(disguisedGuards.every(unit=>unit.alert&&unit.aggressorId==='player'),'the comm-array guards react even after the starting TD is destroyed');
+});
+test('2-3 Merc Assaults approach and fire briefly after the player attacks the comm array with matching IFF',()=>{
+ const s=new Simulation('Easy',MISSION_2_3),comm=s.facilities.find(facility=>facility.id==='merc-latlon')!,player=s.mounted!,assault=s.units.find(unit=>unit.id==='merc-attack-a')!;
+ s.units=s.units.filter(unit=>!['merc-attack-b','merc-attack-c'].includes(unit.id));
+ s.mission.terrain.cliffs=[];s.mission.terrain.peaks=[];s.mission.rocks=[];
+ s.changeIff('5031');Object.assign(player,{x:0,z:0});Object.assign(assault,{x:0,z:160,yaw:0,aim:0});
+ const distanceBefore=distance(assault,player);
+ s.damageFacility(comm,1,{x:comm.x,y:comm.height/2,z:comm.z},null,true);
+ for(let i=0;i<240;i++)s.tick(1/60,idle);
+ assert.ok(distance(assault,player)<distanceBefore-10,'the confused response closes toward the player');
+ assert.ok(s.events.some(event=>event.type==='shot'&&event.unit===assault),'the assault fires during its short response');
+ assert.equal(s.iff,assault.iff);
+ assert.equal(assault.aggressorId,null,'the temporary same-IFF response expires');
+});
 test('4-6 traces the source map into a passable field and completes at the marked enemy',()=>{
  const mission=MISSION_4_6,s=new Simulation('Easy',mission);
  assert.deepEqual(MAP_4_6_SOURCE,{x:27,y:47,width:444,height:444,step:12,metersPerPixel:4});
@@ -339,7 +591,7 @@ test('3-1 plaza hawks all close on the center from the west, then surviving Scor
  for(let i=0;i<4*60;i++)holding.tick(1/60,idle);
  assert.equal(remaining.alive,true);assert.equal(held.pilot,true);assert.ok(distance(held,rocket)<distance(heldAt,rocket)-8,'a living Union hawk still keeps the Scorp assault on the plaza');
 });
-test('3-1 ejected Scorp plaza crews board a remaining vehicle and never a tower',()=>{
+test('3-1 ejected Scorp plaza crews avoid occupied single-seat HAWCs and towers',()=>{
  const kill=(sim:Simulation,id:string)=>{const unit=sim.units.find(item=>item.id===id)!;sim.damage(unit,99999);sim.damage(unit,99999);assert.equal(unit.alive,false,id);if(id.startsWith('plaza-union-'))for(const crew of sim.soldiers.filter(soldier=>soldier.alive&&soldier.sourceVehicle===id)){crew.health=0;crew.alive=false;}return unit;};
  const ride=new Simulation('Easy',MISSION_3_1);
  for(const id of ['plaza-union-tactical','plaza-union-sentry','plaza-union-asv'])kill(ride,id);
@@ -348,15 +600,15 @@ test('3-1 ejected Scorp plaza crews board a remaining vehicle and never a tower'
  const crew=ride.soldiers.find(soldier=>soldier.alive&&soldier.sourceVehicle==='plaza-scorp-assault')!;
  assert.equal(crew.faction,'scorp');assert.ok(crew.flight);
  let heldWorst=0;for(let i=0;i<30;i++){const t=performance.now();ride.tick(1/60,idle);heldWorst=Math.max(heldWorst,performance.now()-t);}
- assert.ok(crew.flight);assert.ok(distance(sentry,sentryAt)<1,'the mounted Scorp hawk waits while its crew is still in the air');assert.equal(ride.units.find(unit=>unit.id==='plaza-rocket')!.pilot,false);
+ assert.ok(crew.flight);assert.equal(sentry.pilot,true);assert.ok(distance(sentry,sentryAt)>0,'the occupied HAWC may advance without taking a passenger');assert.equal(ride.units.find(unit=>unit.id==='plaza-rocket')!.pilot,false);
  crew.flight=null;crew.x=sentry.x+10;crew.z=sentry.z;crew.velocity=undefined;
- let boarded=false,boardWorst=0;for(let i=0;i<8*60&&!crew.passengerOf;i++){const t=performance.now();ride.tick(1/60,idle);boardWorst=Math.max(boardWorst,performance.now()-t);boarded=!!crew.passengerOf;}
- assert.equal(boarded,true);assert.equal(crew.passengerOf,sentry.id);assert.equal(crew.driverOf,undefined);assert.equal(sentry.pilot,true);assert.equal(ride.units.find(unit=>unit.id==='plaza-rocket')!.pilot,false);
+ let boardWorst=0;for(let i=0;i<8*60;i++){const t=performance.now();ride.tick(1/60,idle);boardWorst=Math.max(boardWorst,performance.now()-t);}
+ assert.equal(crew.passengerOf,undefined);assert.equal(crew.driverOf,undefined);assert.equal(sentry.pilot,true);assert.equal(ride.units.find(unit=>unit.id==='plaza-rocket')!.pilot,false);
  const goal=ride.mission.assaults!.find(item=>item.unitId===sentry.id)!.advanceTo!,from={x:sentry.x,z:sentry.z};
  let marchWorst=0;for(let i=0;i<4*60;i++){const t=performance.now();ride.tick(1/60,idle);marchWorst=Math.max(marchWorst,performance.now()-t);}
  const dx=goal.x-from.x,dz=goal.z-from.z,len=Math.hypot(dx,dz)||1;
- assert.ok(((sentry.x-from.x)*dx+(sentry.z-from.z)*dz)/len>8,'the hawk carries the crew toward waypoint 3');
- assert.equal(crew.passengerOf,sentry.id);assert.ok(distance(crew,sentry)<1);assert.ok(Math.max(heldWorst,boardWorst,marchWorst)<250);
+ assert.ok(((sentry.x-from.x)*dx+(sentry.z-from.z)*dz)/len>8,'the hawk advances without carrying the crew');
+ assert.equal(crew.passengerOf,undefined);assert.ok(Math.max(heldWorst,boardWorst,marchWorst)<250);
  const capture=new Simulation('Easy',MISSION_3_1),rocket=capture.units.find(unit=>unit.id==='plaza-rocket')!;
  for(const id of ['plaza-scorp-sentry','plaza-scorp-tactical','plaza-union-tactical','plaza-union-sentry'])kill(capture,id);
  kill(capture,'plaza-scorp-assault');
@@ -1017,6 +1269,17 @@ test('3-4 copies the player IFF onto the waypoint 2 squad with F1 F1 and Sherida
  const hawk=s.units.find(u=>u.id==='base-scoe-td-hawk-01')!;s.selected=hawk.id;
  const attack=s.sendAllyOrder('all','attack');
  assert.ok(attack.accepted.includes('kylie-td'));assert.equal(kylie.order?.kind,'attack');assert.equal(kylie.order&&kylie.order.kind==='attack'?kylie.order.targetId:null,hawk.id);
+});
+test('3-4 Sheridan and the other companions remain Union infantry after leaving Scorp vehicles',()=>{
+ const mission=structuredClone(MISSION_3_4);mission.units.push(...mission.rendezvous!.units);
+ const s=new Simulation('Easy',mission);
+ for(const personId of ['thane','kylie','sheridan']){
+  const unit=s.units.find(candidate=>candidate.personId===personId)!;
+  const pilot=s.forceEject(unit,'boarding')!;
+  assert.equal(pilot.faction,'union',personId);
+  assert.equal(pilot.personId,personId);
+  assert.equal(targetName(pilot,mission.companions),mission.companions!.find(member=>member.personId===personId)!.name.ja);
+ }
 });
 test('3-4 equips LaserSite on the player TD only and one shot stops the launch elevator',()=>{
  const s=new Simulation('Easy',MISSION_3_4),player=s.mounted!;

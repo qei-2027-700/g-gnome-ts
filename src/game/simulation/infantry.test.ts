@@ -5,6 +5,7 @@ import {MISSION} from '../content/mission-1-1.ts';
 import {VEHICLES} from '../content/vehicles.ts';
 import {INFANTRY_WEAPONS,MACHINE_GUNS,weaponMountCount} from '../content/weapons.ts';
 import {MISSION_2_2} from '../content/missions/mission-2-2.ts';
+import {MISSION_4_2} from '../content/missions/mission-4-2.ts';
 import {mobilityMultiplier} from './parts.ts';
 const idle:Input={forward:false,back:false,left:false,right:false,boost:false,stop:false,fire1:false,fire2:false};
 const step=(s:Simulation,seconds:number)=>{for(let i=0;i<seconds*60;i++)s.tick(1/60,idle);};
@@ -215,34 +216,43 @@ test('passenger rejects enemy IFF, full seats and reservations; seven metres is 
  const {makeUnit}=await import('./simulation.ts');
  for(const reason of ['iff','full','distance','taken']){const s=new Simulation(),u=makeUnit('carrier',reason==='taken'?'union-sentry':'union-asv',s.human.x,s.human.z);s.units=[u];if(reason==='iff')u.iff='1111';if(reason==='full')u.passengers=['a','b','c'];if(reason==='taken')u.passengers=['npc'];if(reason==='distance')u.z+=7;assert.equal(s.board(),false,reason);assert.equal(s.passenger,null);assert.equal(s.missionMusicPassengerRide,false);}
 });
-test('walking onto a friendly piloted HAWC rides along without taking the controls',async()=>{
+test('piloted Sentry and TD HAWCs have no passenger seat, while an empty one can be piloted',async()=>{
  const {makeUnit}=await import('./simulation.ts');
  for(const kind of ['union-sentry','union-tactical'] as const){
   const s=new Simulation(),hawk=makeUnit('driver',kind,0,7,true);hawk.iff=s.iff;hawk.spec={...hawk.spec,speed:0};hawk.speed=0;hawk.order=null;
   s.mission.rocks=[];s.mission.terrain.cliffs=[];s.mission.terrain.peaks=[];s.mission.base=undefined;s.units=[hawk];s.human={x:0,z:3.2};
-  for(let i=0;i<180&&!s.passenger;i++)s.tick(1/60,{...idle,forward:true});
-  assert.equal(s.passenger,hawk,kind);assert.equal(s.mounted,null);assert.equal(hawk.pilot,true);assert.equal(s.missionMusicPassengerRide,true);assert.deepEqual(hawk.passengers,['player']);
-  s.fire(1);assert.equal(s.events.filter(e=>e.type==='shot').length,0);
-  const pilot={yaw:hawk.yaw,aim:hawk.aim,person:hawk.personId};s.tick(.05,{...idle,forward:true,right:true,fire1:true});assert.equal(hawk.yaw,pilot.yaw);assert.equal(hawk.aim,pilot.aim);assert.equal(hawk.personId,pilot.person);
-  s.eject();assert.equal(s.passenger,null);assert.equal(s.missionMusicPassengerRide,false);assert.equal(hawk.pilot,true);assert.deepEqual(hawk.passengers,[]);
+  assert.equal(s.board(),false,kind);
+  for(let i=0;i<180;i++)s.tick(1/60,{...idle,forward:true});
+  assert.equal(s.passenger,null,kind);assert.equal(s.mounted,null);assert.equal(hawk.pilot,true);assert.equal(s.missionMusicPassengerRide,false);assert.deepEqual(hawk.passengers,[]);
  }
  const enemy=new Simulation(),hostile=makeUnit('enemy','merc-sentry',enemy.human.x,enemy.human.z,true);enemy.units=[hostile];assert.equal(enemy.board(),false);assert.equal(enemy.passenger,null);
  const empty=new Simulation(),open=makeUnit('empty','union-sentry',empty.human.x,empty.human.z,false);empty.units=[open];assert.ok(empty.board());assert.equal(empty.mounted,open);assert.equal(empty.missionMusicPassengerRide,false);
  const asv=new Simulation(),carrier=makeUnit('asv','union-asv',asv.human.x,asv.human.z,true);carrier.iff=asv.iff;asv.units=[carrier];assert.ok(asv.board());assert.equal(asv.passenger,carrier);assert.equal(asv.missionMusicPassengerRide,false);
 });
-test('4-2 ride-along in a piloted Scorp HAWC arms Passenger and an empty friendly vehicle does not',async()=>{
+test('an empty HAWC ignores its stored IFF, while a piloted single-seat HAWC announces occupation once',async()=>{
+ const {makeUnit}=await import('./simulation.ts');
+ for(const kind of ['merc-tactical','scorp-sentry','union-tactical','darken-sentry'] as const){
+  const s=new Simulation(),hawk=makeUnit('hawk',kind,s.human.x,s.human.z,false);hawk.iff='5031';s.units=[hawk];
+  assert.equal(s.board(),true,kind);assert.equal(s.mounted,hawk);assert.equal(hawk.iff,s.iff);
+ }
+ const s=new Simulation(),hawk=makeUnit('occupied','merc-tactical',s.human.x,s.human.z,true);hawk.iff=s.iff;s.units=[hawk];
+ assert.equal(s.board(),false);assert.equal(s.events.filter(event=>event.type==='occupied-contact').length,1);
+ assert.equal(s.board(),false);assert.equal(s.events.filter(event=>event.type==='occupied-contact').length,1);
+ assert.equal(s.passenger,null);assert.equal(hawk.passengers.length,0);
+});
+test('4-2 allows an Assault HAWC ride but no Sentry or TD HAWC ride',async()=>{
  const {MISSION_4_2}=await import('../content/missions/mission-4-2.ts');
  assert.equal(MISSION_4_2.units.filter(unit=>unit.kind==='scorp-asv').length,0);
  for(const id of ['scorp-sentry-guard','scorp-tactical-guard','scorp-assault2']){
   const s=new Simulation('Easy',MISSION_4_2),unit=s.units.find(u=>u.id===id)!;s.human={x:unit.x,z:unit.z+3.2};s.humanYaw=Math.PI;
   for(let i=0;i<120&&!s.passenger;i++)s.tick(1/60,{...idle,forward:true});
-  assert.equal(s.passenger?.id,id);assert.equal(s.mounted,null);assert.equal(unit.pilot,true);assert.equal(s.missionMusicPassengerRide,true);
+  assert.equal(s.passenger?.id,id==='scorp-assault2'?id:undefined);assert.equal(s.mounted,null);assert.equal(unit.pilot,true);assert.equal(s.missionMusicPassengerRide,id==='scorp-assault2');
  }
  const open=new Simulation('Easy',MISSION_4_2),empty=open.units.find(u=>u.id==='bridge-rocket')!;open.human={x:empty.x,z:empty.z+3.2};open.humanYaw=Math.PI;
  for(let i=0;i<120&&!open.mounted;i++)open.tick(1/60,{...idle,forward:true});
  assert.equal(open.mounted?.id,'bridge-rocket');assert.equal(open.passenger,null);assert.equal(open.missionMusicPassengerRide,false);
  const hostile=new Simulation('Easy',MISSION_4_2),union=hostile.units.find(u=>u.id==='bridge-union-sentry')!;hostile.human={x:union.x,z:union.z};assert.equal(hostile.board(),false);assert.equal(hostile.missionMusicPassengerRide,false);
- for(const id of ['scorp-sentry-guard','scorp-assault2']){
+ for(const id of ['scorp-assault2']){
   const wrecked=new Simulation('Easy',MISSION_4_2),carrier=wrecked.units.find(u=>u.id===id)!;wrecked.human={x:carrier.x,z:carrier.z+3.2};wrecked.humanYaw=Math.PI;
   for(let i=0;i<120&&!wrecked.passenger;i++)wrecked.tick(1/60,{...idle,forward:true});
   assert.equal(wrecked.missionMusicPassengerRide,true,id);carrier.shield=0;wrecked.damage(carrier,9999);
@@ -345,6 +355,13 @@ test('on-foot target selection reports a hostile and its distance',()=>{
  s.selectTarget();assert.equal(s.target,enemy);assert.equal(s.isHostile(enemy),true);
  assert.ok(s.targetState&&Number.isFinite(s.targetState.distance)&&Math.abs(s.targetState.distance-80)<1);
 });
+test('enemy factions recognize on-foot players despite matching IFF while 4-2 keeps friendly Scorp units safe',()=>{
+ const s=new Simulation(),enemy=makeUnit('same-iff-enemy','merc-sentry',0,80,true);enemy.iff=s.iff;s.units=[enemy];s.facilities=[];s.mission.rocks=[];s.mission.terrain={...s.mission.terrain,cliffs:[],peaks:[],river:undefined};
+ s.tick(.02,idle);assert.equal(s.isHostile(enemy),true);assert.ok(s.events.some(event=>event.type==='enemy-detected'&&event.unit===enemy));
+ const defense=new Simulation('Easy',MISSION_4_2),scorp=defense.units.find(unit=>unit.spec.faction==='scorp')!,union=defense.units.find(unit=>unit.spec.faction==='union')!;
+ defense.iff=scorp.iff;assert.equal(defense.isHostile(scorp),false);
+ defense.iff=union.iff;assert.equal(defense.isHostile(union),true);
+});
 test('contact automatically boards a friendly carrier as passenger and accepts only ejection as a gameplay action',()=>{
  const {s,carrier}=occupiedCarrier(false,'union-asv');carrier.iff=s.iff;s.tick(.02,idle);assert.equal(s.passenger,carrier);assert.equal(s.mounted,null);assert.deepEqual(carrier.passengers,['player']);
  const before={yaw:carrier.yaw,aim:carrier.aim,iff:s.iff,pitch:s.pitch,selected:s.selected,waypoint:s.selectedWaypoint,ammo:{...carrier.ammunition}};
@@ -407,12 +424,18 @@ test('holding a trigger through automatic passenger boarding and ejection cannot
  s.tick(.02,{...idle,fire1:true});assert.equal(s.events.some(e=>e.type==='shot'),false);s.tick(.02,idle);s.tick(.02,{...idle,fire1:true});assert.equal(s.events.filter(e=>e.type==='shot').length,1);
 });
 
-for(const kind of ['merc-sentry','merc-tactical','merc-assault','merc-cruiser','merc-aip'] as const)test(`${kind} has no ejection seat even when captured; ground evacuation and destruction remain separate`,()=>{
- const s=new Simulation(),unit=makeUnit('merc-no-seat',kind,0,30,false);s.units=[unit];s.human={x:0,z:30};s.board();unit.speed=8;s.speed=8;
- s.eject();assert.equal(s.flight,null);assert.equal(s.mounted,null);assert.ok(Math.hypot(s.human.x-unit.x,s.human.z-unit.z)>4);assert.equal(unit.speed,8);assert.equal(s.events.at(-1)?.launch,false);
- s.human={x:unit.x,z:unit.z};s.board();unit.shield=0;s.damage(unit,9999);assert.equal(s.status,'running');assert.equal(s.humanHealth,100);assert.equal(s.flight,null);assert.equal(s.mounted,null);
- const enemy=new Simulation(),target=makeUnit('merc-enemy',kind,0,60,true);enemy.units=[target];target.shield=0;enemy.damage(target,9999);assert.equal(target.alive,false);assert.equal(enemy.soldiers.filter(p=>p.alive).length,0);assert.equal(enemy.events.filter(e=>e.type==='pilot-eject').length,0);assert.equal(enemy.events.filter(e=>e.type==='soldier-death').length,1);
- enemy.damage(target,9999);assert.equal(enemy.events.filter(e=>e.type==='soldier-death').length,1);
+for(const kind of ['merc-sentry','merc-tactical','merc-assault','merc-cruiser','merc-aip','merc-asv'] as const)test(`${kind} ejects its pilot like other factions`,()=>{
+ const s=new Simulation(),unit=makeUnit('merc-with-seat',kind,0,30,false);s.units=[unit];s.human={x:0,z:30};assert.ok(s.board());assert.equal(unit.spec.ejectionSeat,true);
+ s.eject();assert.ok(s.flight);const launchAltitude=s.flight!.altitude;assert.ok(launchAltitude>0);assert.equal(s.mounted,null);assert.equal(s.events.at(-1)?.launch,true);step(s,.3);assert.ok(s.flight!.altitude>launchAltitude);
+ const enemy=new Simulation(),target=makeUnit('merc-enemy',kind,0,60,true);enemy.units=[target];target.shield=0;enemy.damage(target,9999);
+ const escapee=enemy.soldiers[0];assert.equal(target.alive,false);assert.equal(enemy.soldiers.filter(p=>p.alive).length,1);assert.ok(escapee.flight);assert.equal(enemy.events.filter(e=>e.type==='pilot-eject').length,1);assert.equal(enemy.events.filter(e=>e.type==='soldier-death').length,0);step(enemy,3.5);assert.equal(escapee.flight,null);assert.ok(escapee.alive);
+});
+
+for(const kind of ['merc-rocket-tower','merc-meson-tower','scorp-rocket-tower'] as const)test(`${kind} ejects its pilot to the ground without jumping`,()=>{
+ const s=new Simulation(),unit=makeUnit('fixed-tower',kind,0,30,false);s.units=[unit];s.human={x:0,z:30};assert.ok(s.board());assert.equal(unit.spec.category,'tower');
+ s.eject();assert.equal(s.flight,null);assert.equal(s.events.at(-1)?.launch,false);assert.ok(Math.hypot(s.human.x-unit.x,s.human.z-unit.z)>7);
+ const destroyed=new Simulation(),target=makeUnit('destroyed-tower',kind,0,60,true);destroyed.units=[target];target.shield=0;destroyed.damage(target,9999);
+ assert.equal(target.alive,false);assert.equal(destroyed.soldiers.length,1);assert.equal(destroyed.soldiers[0].alive,true);assert.equal(destroyed.soldiers[0].flight,null);assert.equal(destroyed.events.filter(e=>e.type==='soldier-death').length,0);
 });
 
 for(const kind of ['darken-sentry','darken-tactical','darken-asv','darken-aip','scorp-sentry','scorp-tactical','scorp-assault','scorp-asv','scorp-aip'] as const)test(`${kind} ejects its pilot on destruction`,()=>{

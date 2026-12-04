@@ -31,9 +31,9 @@
 
 | 番号 | 英語名（動画表記）／日本語の参照名 | 目的・進行の概要 | 参照動画 | 確認を残す内容 |
 | --- | --- | --- | --- | --- |
-| 2-1 | Dropship Rendezvous／輸送船との合流 | ガントとキリーがMerc領域で合流。移動手段を確保してターン博士の捜索を進める | [2-1](https://www.youtube.com/watch?v=vNgoatLZvms) | 武器庫襲撃・護衛・輸送船到着のイベント条件。原作とは別の[仮の簡素な2-1](mission-2-1.md)はメモのみで未実装 |
+| 2-1 | Dropship Rendezvous／輸送船との合流 | ガントとキリーがMerc領域で合流。移動手段を確保してターン博士の捜索を進める | [2-1](https://www.youtube.com/watch?v=vNgoatLZvms) | [2-1](mission-2-1.md)は提供地図とユーザー指定の進行を実装。原作動画との細部照合は未完了 |
 | 2-2 | River Race／河岸の戦い | ターンの所在地が判明するが、先にMercのLATLON通信施設を無力化する | [前半](https://www.youtube.com/watch?v=GJZ4i0cU9c0)・[後半](https://www.youtube.com/watch?v=GmWoM0gYZz8) | 橋の破壊・昇降、増援の停止条件 |
-| 2-3 | Canyon Maze／峡谷の迷宮 | Mercのフォースフィールドを解除しながら氷の峡谷を通り、ターンを救出する。通信施設破壊による通信断が背景にある | [2-3](https://www.youtube.com/watch?v=CCP3cgzaxgw) | 電源施設とフェンスの対応、ターンの生存・接近判定 |
+| 2-3 | Canyon Maze／峡谷の迷宮 | Mercのフォースフィールドを解除しながら氷の峡谷を通り、ターンを救出する。通信施設破壊による通信断が背景にある | [2-3](https://www.youtube.com/watch?v=CCP3cgzaxgw) | [画像からの仮フィールド](mission-2-3.md)は、ユーザー指定の北側開始・南西Waypoint 1・Thane合流と施設／増援を反映。正確な縮尺と原作キャンペーン経過は未照合 |
 | 2-4 | Egger／エッガー | ターンの移動と偽装に使うため、敵修理基地付近のMerc巡回HAWCを奪取する | [2-4](https://www.youtube.com/watch?v=jJkqkfm4Zuo) | 誘引・EGGER・ターン搭乗の原作判定。[現在の試作](mission-2-4.md)は移動確認用 |
 | 2-5 | The Citadel Approach | Mesa Caraconの頂上にあるCitadelを目指し、昇降設備へ向かう。ターンはG-Nome対策に使えるMercの技術を探している | [2-5](https://www.youtube.com/watch?v=sjOlerNQx2Y) | 昇降設備の操作・味方集合・完了条件 |
 | 2-6 | Battle in the Clouds | Citadelでターンが装備を回収する間、ガントとキリーがMercのホバー機による襲撃から基地を守る。完了後はScorp領域へ進む | [2-6](https://www.youtube.com/watch?v=DH8Jxj-_sUs) | タワー搭乗、敵機の種別・数、時間制限と防衛失敗条件、BGM |

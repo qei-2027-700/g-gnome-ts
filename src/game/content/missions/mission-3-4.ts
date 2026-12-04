@@ -31,9 +31,9 @@ export const MISSION_3_4:MissionDefinition={
   // {id:'scorp-td-north',kind:'scorp-tactical',...map32PixelToWorld(155,148),yaw:0,pilot:true},
  ],
  companions:[
-  {personId:'kylie',unitId:'kylie-td',key:'F2',name:{ja:'キリー',en:'Kylie'}},
-  {personId:'thane',unitId:'thane-td',key:'F3',name:{ja:'ターン',en:'Thane'}},
-  {personId:'sheridan',unitId:'sheridan-asv',key:'F4',name:{ja:'シェリダン',en:'Sheridan'}}
+  {personId:'kylie',unitId:'kylie-td',faction:'union',key:'F2',name:{ja:'キリー',en:'Kylie'}},
+  {personId:'thane',unitId:'thane-td',faction:'union',key:'F3',name:{ja:'ターン',en:'Thane'}},
+  {personId:'sheridan',unitId:'sheridan-asv',faction:'union',key:'F4',name:{ja:'シェリダン',en:'Sheridan'}}
  ],
  rendezvous:{waypointId:2,radioId:'sheridan-got-cipher',units:[
   {id:'kylie-td',kind:'scorp-tactical',...MAP_3_4_POINTS.kylieArrival,yaw:Math.atan2(MAP_3_4_POINTS.finalBase.x-MAP_3_4_POINTS.kylieArrival.x,MAP_3_4_POINTS.finalBase.z-MAP_3_4_POINTS.kylieArrival.z),pilot:true,personId:'kylie',iff:'4033'},

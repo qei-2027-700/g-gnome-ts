@@ -33,6 +33,8 @@ export const CHARACTER_VOICE_PROFILES={
 const maleVoiceName=/Otoya|Ichiro|Keita|Takumi|Naoki|Daichi|Eddy|Reed|Rocko|Grandpa|Alex|Daniel|David|Fred|George|James|Thomas|Aaron|Arthur|Gordon|Ralph|Albert|\bTom\b|\bMark\b|\bmale\b|男性/i;
 type VoiceProfile='young'|'solemn';
 export const RADIO_RESPONSE_STAGGER_SECONDS=.18;
+type RadioReply={radioId?:string;personId?:string;line:{ja:string;en:string}};
+type RadioTransmission={kind:'voice';replies:readonly RadioReply[];profile:VoiceProfile;radioCueId?:string;missionRadio?:boolean}|{kind:'squelch'};
 export class GameAudio {
   private occupiedUtterance:SpeechSynthesisUtterance|null=null;
   private afterOccupied:(()=>void)|null=null;
@@ -40,7 +42,7 @@ export class GameAudio {
   sayOccupied(){
     if(!('speechSynthesis'in window)||!this.settings.voice)return;
     this.stopRadio();this.cancelSpeech();this.afterOccupied=null;this.lastSpeech=performance.now();
-    const utterance=this.utterance(this.settings.locale==='ja'?'占拠されています':'Occupied.','solemn');this.occupiedUtterance=utterance;
+    const utterance=this.utterance(this.settings.locale==='ja'?'占拠されています！':'Occupied!','solemn');this.occupiedUtterance=utterance;
     const finish=()=>{if(this.occupiedUtterance!==utterance)return;this.occupiedUtterance=null;const next=this.afterOccupied;this.afterOccupied=null;next?.();};
     utterance.onend=finish;utterance.onerror=finish;this.speakSystem(utterance);
   }
@@ -72,10 +74,11 @@ export class GameAudio {
   private wind=new ExternalWind();
   updateWind(external:boolean,paused=false){this.wind.update(this.ctx,external,this.settings.sfx,paused);}
   private radioStaticBuffer:AudioBuffer|null=null;private radioSpeechTimer:ReturnType<typeof setTimeout>|undefined;
-  private missionRadioQueue:{radioId?:string;personId?:string;line:{ja:string;en:string}}[]=[];
+  private radioQueue:RadioTransmission[]=[];
+  private missionRadioPaused=true;
   private missionRadioCue:{id:string;generation:number}|null=null;
-  queueMissionRadio(reply:{radioId?:string;personId?:string;line:{ja:string;en:string}}){this.missionRadioQueue.push(reply);}
-  async updateMissionRadio(paused=false){if(paused||this.radioPending>0||this.occupiedUtterance||!this.missionRadioQueue.length)return;const next=this.missionRadioQueue.shift()!;const profile:VoiceProfile=next.personId==='wilkins'?'solemn':'young';await this.sayRadio([next],profile,next.radioId);}
+  queueMissionRadio(reply:RadioReply){this.radioQueue.push({kind:'voice',replies:[reply],profile:reply.personId==='wilkins'?'solemn':'young',radioCueId:reply.radioId,missionRadio:true});}
+  async updateMissionRadio(paused=false){this.missionRadioPaused=paused;if(paused||this.radioPending>0||this.occupiedUtterance)return;await this.startNextRadio();}
   private radioPending=0;private radioGeneration=0;
   private radioSources=new Map<AudioBufferSourceNode,GainNode>();private radioBuffers=new Map<string,Promise<AudioBuffer|null>>();
   private guidanceBuffer=new Map<string,Promise<AudioBuffer|null>>();private guidanceSource:AudioBufferSourceNode|null=null;private guidanceGeneration=0;
@@ -120,12 +123,12 @@ export class GameAudio {
     if(this.url){URL.revokeObjectURL(this.url);this.url=null;}
   }
   beginMissionMusic(mission:MissionDefinition){
-    this.missionRadioQueue=[];this.missionRadioCue=null;
+    this.radioQueue=[];this.missionRadioCue=null;
     if(mission.bgm||this.musicOwner==='mission')this.stopMusic();
     this.passengerHawk=false;this.passengerLoose=false;this.passengerMissing=false;
     this.missionMusic=mission.bgm?{cues:mission.bgm,boarded:false,detected:false,eliminated:false,assault:false,radioEnded:false,bridged:false,waypoint:false,track:null,missingReported:false}:null;this.musicError=null;
   }
-  resetMissionMusic(){this.missionRadioQueue=[];this.missionRadioCue=null;if(this.musicOwner==='mission')this.stopMusic();this.missionMusic=null;this.passengerHawk=false;this.passengerLoose=false;this.passengerMissing=false;this.musicError=null;}
+  resetMissionMusic(){this.radioQueue=[];this.missionRadioCue=null;if(this.musicOwner==='mission')this.stopMusic();this.missionMusic=null;this.passengerHawk=false;this.passengerLoose=false;this.passengerMissing=false;this.musicError=null;}
   missionMusicBoarded(unitId:string){if(this.missionMusic?.cues.afterBoard?.unitId===unitId)this.missionMusic.boarded=true;}
   missionMusicDetected(unitKind:VehicleKind){if(this.missionMusic?.cues.afterDetection?.unitKind===unitKind)this.missionMusic.detected=true;}
   missionMusicRadioEnded(radioId:string){if(this.missionMusic?.cues.afterRadio?.radioId===radioId)this.missionMusic.radioEnded=true;}
@@ -159,7 +162,7 @@ export class GameAudio {
       const bridge=state.bridged?state.cues.afterBridge:undefined;
       const waypoint=state.waypoint?state.cues.afterWaypoint:undefined;
       const passenger=this.passengerHawk?{trackId:'bgm-passenger'}:undefined;
-      const missionNext=state.eliminated?elimination:state.detected?state.cues.afterDetection:state.boarded?state.cues.afterBoard:state.assault?state.cues.afterAssault:state.radioEnded?state.cues.afterRadio:ionDue?ion:(bridge??waypoint);
+      const missionNext=state.eliminated?elimination:state.waypoint?waypoint:state.detected?state.cues.afterDetection:state.boarded?state.cues.afterBoard:state.assault?state.cues.afterAssault:state.radioEnded?state.cues.afterRadio:ionDue?ion:bridge;
       const next=(state.eliminated||ionDue)?missionNext:(passenger??missionNext),availableNext=next&&this.bgmAssets[next.trackId];
       if(next&&!availableNext&&!state.missingReported){state.missingReported=true;this.musicError='missing-next';}
       const track=availableNext?next!.trackId:time>=state.cues.start.delay?state.cues.start.trackId:null;
@@ -231,8 +234,18 @@ export class GameAudio {
       oscillator.connect(gain);gain.connect(ctx.destination);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};oscillator.start(time);oscillator.stop(time+duration);
     }
   }
-  sound(kind:'shot'|'hit'|'destroy'|'board'|'missile'|'impact'|'gas'|'collision',laser=false,weapon?:string,missilePositions?:{source:HorizontalPosition;listener:HorizontalPosition}){
+  private playBarrierSqueak(){
+    const ctx=this.ctx;if(!ctx)return;
+    for(const [offset,startFrequency,endFrequency,duration,gainScale] of [[0,1500,760,.12,.145],[.095,1750,680,.16,.125]]){
+      const time=ctx.currentTime+offset,oscillator=ctx.createOscillator(),gain=ctx.createGain();
+      oscillator.type='sine';oscillator.frequency.setValueAtTime(startFrequency,time);oscillator.frequency.exponentialRampToValueAtTime(endFrequency,time+duration);
+      gain.gain.setValueAtTime(this.settings.sfx*gainScale,time);gain.gain.exponentialRampToValueAtTime(.0001,time+duration);
+      oscillator.connect(gain);gain.connect(ctx.destination);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};oscillator.start(time);oscillator.stop(time+duration);
+    }
+  }
+  sound(kind:'shot'|'hit'|'destroy'|'board'|'missile'|'impact'|'gas'|'collision'|'barrier',laser=false,weapon?:string,missilePositions?:{source:HorizontalPosition;listener:HorizontalPosition}){
     if(!this.ctx||this.settings.sfx===0)return;
+    if(kind==='barrier')return this.playBarrierSqueak();
     if(kind==='missile'){
       const distanceGain=missilePositions?missileDistanceGain(missilePositions.source,missilePositions.listener):1;
       if(distanceGain===0)return;
@@ -313,7 +326,7 @@ export class GameAudio {
   }
   private stopRadio(){
     if(this.radioSpeechTimer!==undefined){clearTimeout(this.radioSpeechTimer);this.radioSpeechTimer=undefined;}
-    this.radioGeneration++;this.radioPending=0;
+    this.radioGeneration++;this.radioPending=0;this.radioQueue=this.radioQueue.filter(item=>item.kind==='voice'&&item.missionRadio===true);
     for(const [source,gain] of this.radioSources){source.onended=null;source.stop();source.disconnect();gain.disconnect();}this.radioSources.clear();
   }
   private loadRadioBuffer(url:string):Promise<AudioBuffer|null>{
@@ -350,9 +363,21 @@ export class GameAudio {
     source.onended=()=>{this.radioSources.delete(source);source.disconnect();gain.disconnect();if(generation===this.radioGeneration)finish?.();};source.start(start);return RADIO_STATIC_DURATION;
   }
   async radioSquelch(){
-    this.stopRadio();const generation=this.radioGeneration;
-    if(this.ctx?.state==='suspended'){try{await this.ctx.resume();}catch{return;}if(generation!==this.radioGeneration)return;}
-    this.radioPending=this.radioHiss((this.ctx?.currentTime??0)+.01,generation,()=>{this.radioPending=0;})?1:0;
+    if(this.radioPending>0||this.radioQueue.length){this.radioQueue.push({kind:'squelch'});void this.startNextRadio();return;}
+    await this.startRadioSquelch();
+  }
+  private async startRadioSquelch(){
+    const generation=++this.radioGeneration;this.radioPending=1;
+    if(this.ctx?.state==='suspended'){try{await this.ctx.resume();}catch{if(generation===this.radioGeneration){this.radioPending=0;void this.startNextRadio();}return;}if(generation!==this.radioGeneration)return;}
+    if(this.radioHiss((this.ctx?.currentTime??0)+.01,generation,()=>{this.radioPending=0;void this.startNextRadio();}))return;
+    this.radioPending=0;void this.startNextRadio();
+  }
+  private startNextRadio():Promise<void>{
+    if(this.radioPending>0)return Promise.resolve();
+    const queued=this.radioQueue[0];if(!queued||queued.kind==='voice'&&queued.missionRadio&&this.missionRadioPaused)return Promise.resolve();
+    const next=this.radioQueue.shift()!;
+    if(next.kind==='squelch')return this.startRadioSquelch();
+    return this.startRadioTransmission(next.replies,next.profile,next.radioCueId);
   }
   private finishMissionRadio(generation:number){
     const cue=this.missionRadioCue;if(!cue||cue.generation!==generation)return;this.missionRadioCue=null;this.missionMusicRadioEnded(cue.id);
@@ -360,7 +385,7 @@ export class GameAudio {
   private radioVoiceEnded(generation:number){
     if(generation!==this.radioGeneration)return;
     this.radioPending=Math.max(0,this.radioPending-1);
-    if(this.radioPending===0){this.finishMissionRadio(generation);if(this.radioHiss(this.ctx?.currentTime??0,generation,()=>{this.radioPending=0;}))this.radioPending=1;}
+    if(this.radioPending===0){this.finishMissionRadio(generation);if(this.radioHiss(this.ctx?.currentTime??0,generation,()=>{this.radioPending=0;void this.startNextRadio();}))this.radioPending=1;else void this.startNextRadio();}
   }
   private radioTts(replies:readonly {personId?:string;line:{ja:string;en:string}}[],generation:number,profile:VoiceProfile){
     const delay=this.radioHiss((this.ctx?.currentTime??0)+.01,generation);
@@ -372,21 +397,25 @@ export class GameAudio {
     };
     if(delay)this.radioSpeechTimer=setTimeout(speak,(delay+.01)*1000);else speak();
   }
-  async sayRadio(replies:readonly {personId?:string;line:{ja:string;en:string}}[],profile:VoiceProfile='young',radioCueId?:string){
+  sayRadio(replies:readonly RadioReply[],profile:VoiceProfile='young',radioCueId?:string):Promise<void>{
+    if(!replies.length)return Promise.resolve();
+    if(this.radioPending>0||this.radioQueue.length){this.radioQueue.push({kind:'voice',replies,profile,radioCueId});void this.startNextRadio();return Promise.resolve();}
+    return this.startRadioTransmission(replies,profile,radioCueId);
+  }
+  private async startRadioTransmission(replies:readonly RadioReply[],profile:VoiceProfile,radioCueId?:string){
     this.occupiedUtterance=null;this.afterOccupied=null;
-    if(!replies.length)return;
-    this.stopRadio();const generation=this.radioGeneration;this.missionRadioCue=radioCueId?{id:radioCueId,generation}:null;this.radioPending=replies.length;this.lastSpeech=performance.now();
+    const generation=++this.radioGeneration;this.missionRadioCue=radioCueId?{id:radioCueId,generation}:null;this.radioPending=replies.length;this.lastSpeech=performance.now();
     this.cancelSpeech();
-    if(this.ctx?.state==='suspended'){try{await this.ctx.resume();}catch{this.radioPending=0;this.missionRadioCue=null;return;}if(generation!==this.radioGeneration)return;}
+    if(this.ctx?.state==='suspended'){try{await this.ctx.resume();}catch{if(generation===this.radioGeneration){this.radioPending=0;this.missionRadioCue=null;void this.startNextRadio();}return;}if(generation!==this.radioGeneration)return;}
     if(!this.settings.voice){
       const start=this.ctx?.currentTime??0,duration=this.radioHiss(start,generation);this.radioPending=duration?1:0;
-      if(duration)this.radioHiss(start+duration+.03,generation,()=>{this.radioPending=0;this.finishMissionRadio(generation);});else this.finishMissionRadio(generation);return;
+      if(duration)this.radioHiss(start+duration+.03,generation,()=>{this.radioPending=0;this.finishMissionRadio(generation);void this.startNextRadio();});else{this.finishMissionRadio(generation);void this.startNextRadio();}return;
     }
     const locale=this.settings.locale,clips=replies.map(reply=>RADIO_VOICE_CLIPS[radioVoiceKey(locale,reply.personId??'',reply.line[locale])]);
     if(!this.ctx||clips.some(clip=>!clip)){this.radioTts(replies,generation,profile);return;}
     const ctx=this.ctx,buffers=await Promise.all(clips.map(clip=>this.loadRadioBuffer(clip.url)));
     if(generation!==this.radioGeneration)return;
-    if(!this.settings.voice||ctx.state!=='running'){this.radioPending=0;return;}
+    if(!this.settings.voice||ctx.state!=='running'){this.radioPending=0;this.finishMissionRadio(generation);void this.startNextRadio();return;}
     if(buffers.some(buffer=>!buffer)){this.radioTts(replies,generation,profile);return;}
     const opening=ctx.currentTime+.03,start=opening+this.radioHiss(opening,generation);
     buffers.forEach((buffer,index)=>{

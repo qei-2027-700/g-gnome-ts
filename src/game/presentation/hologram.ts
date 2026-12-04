@@ -110,13 +110,21 @@ export function hologramSvg(kind:VehicleKind,parts:PartState=freshParts(),crewNa
  if(kind==='scorp-meson-tower')Object.assign(paths,{hull:'M55 38H105L96 100H64Z M65 43V89M95 43V89',cockpit:'M28 25H132V38H28Z M32 20H128V25H32Z',leftWeapon:'M78 2h4v30H78z',rightWeapon:'',leftLeg:'M62 61L34 101H47L70 67Z',rightLeg:'M90 67L113 101H126L98 61Z'});
  if(kind.endsWith('-popup-turret')||kind.endsWith('-sweep-turret'))Object.assign(paths,{hull:'M34 81H126V102H34Z M45 78H115V83H45Z',cockpit:'M47 54H113V80H47Z M51 50H109V56H51Z',leftWeapon:'M77 29H83V57H77Z M75 26H85V33H75Z',rightWeapon:'',leftLeg:'',rightLeg:''});
  if(kind.endsWith('-sweep-turret'))Object.assign(paths,{leftWeapon:'M70 29H76V57H70Z M68 26H78V33H68Z',rightWeapon:'M84 29H90V57H84Z M82 26H92V33H82Z'});
- if(kind==='scorp-rocket-tower'||kind==='merc-rocket-tower')Object.assign(paths,{
+ if(kind==='scorp-rocket-tower')Object.assign(paths,{
   hull:'M64 29h32l-5 59H69z M70 34h20l-2 42H72z M68 47h24 M70 60h20 M72 73h16 M74 85h12',
   cockpit:'M45 15h70l11 10-7 9H41l-7-9z M52 12h56l-3-6H55z M41 23h78 M49 29h62 M61 15v12 M80 14v14 M99 15v12',
   leftWeapon:'M45 30h20l-3 38-13 6-9-8z M49 37h12l-2 20H47z M43 45h19 M43 55h18',
   rightWeapon:'M95 30h20l5 36-9 8-13-6z M99 37h12l2 20h-12z M98 45h19 M99 55h18',
   leftLeg:'M68 69L40 101h15l21-25z M40 101h19v5H36v-3z M49 91l14-13',
   rightLeg:'M92 69l28 32h-15L84 76z M101 101h19l4 2v3h-23z M97 78l14 13'
+ });
+ if(kind==='merc-rocket-tower')Object.assign(paths,{
+  hull:'M65 48H95L92 91 108 103H52L68 91Z M64 61H96 M62 76H98 M59 90H101',
+  cockpit:'M57 47L48 39 53 33 60 31 64 25H96L100 31 107 33 112 39 103 47 97 55H63Z M52 28H108V33H52Z',
+  leftWeapon:'M52 11H79V28H52Z M57 15h5v5h-5z M68 15h5v5h-5z M57 22h5v4h-5z M68 22h5v4h-5z',
+  rightWeapon:'M81 11H108V28H81Z M87 15h5v5h-5z M98 15h5v5h-5z M87 22h5v4h-5z M98 22h5v4h-5z',
+  leftLeg:'M54 100h27v5H54z M59 90l10 11',
+  rightLeg:'M79 100h27v5H79z M91 90l10 11'
  });
  if(kind==='union-rocket-tower')Object.assign(paths,{
   hull:'M56 102L60 45H100L104 102Z M66 78H94 M72 102V82H88V102',

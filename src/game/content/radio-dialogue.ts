@@ -11,7 +11,7 @@ export const RADIO_REPLY_LINES:Record<string,Partial<Record<AllyCommand,Localize
 export type RadioReply={personId:string;name:Localized;line:Localized};
 export const RADIO_DEFAULT_REPLY={ja:'了解。',en:'Understood.'} as const;
 export const RADIO_TARGET_FOLLOW_REPLY={ja:'了解。目標へ向かう。',en:'Understood. Moving to the selected target.'} as const;
-export function orderReplies(members:readonly Companion[],accepted:readonly string[],command:AllyCommand,targetId?:string):RadioReply[]{return members.filter(member=>accepted.includes(member.unitId??member.facilityId??member.personId)).map(member=>{
+export function orderReplies(members:readonly Companion[],accepted:readonly string[],command:AllyCommand,targetId?:string):RadioReply[]{return members.filter(member=>member.radioEnabled!==false&&accepted.includes(member.unitId??member.facilityId??member.personId)).map(member=>{
  const own=RADIO_REPLY_LINES[member.personId]?.[command];
  // Wilkins keeps his F5 line when a target is selected. Other members still use the shared target-follow line.
  const line=member.personId==='wilkins'&&own?own:command==='follow'&&targetId?RADIO_TARGET_FOLLOW_REPLY:own??RADIO_DEFAULT_REPLY;

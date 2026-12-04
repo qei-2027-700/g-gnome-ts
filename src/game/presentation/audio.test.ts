@@ -125,8 +125,20 @@ test('radio transmissions bracket overlapping voices with one opening and one cl
   opening.onended();voices[0].onended();audio.sayReady();assert.equal(spoken.length,0);voices[1].onended();ctx.currentTime=voices[2].startTime+voices[2].buffer.duration;voices[2].onended();
   const closing=sources.at(-1);assert.equal(sources.length,5);assert.ok(closing.buffer.duration<1);assert.ok(closing.startTime>=ctx.currentTime);audio.sayReady();assert.equal(spoken.length,0);closing.onended();audio.sayReady();assert.equal(spoken.at(-1)!.text,'レディー。');
   const second=sources.length;await audio.sayRadio(replies);assert.equal(urls.length,3,'decoded clips are cached');audio.pause();assert.ok(sources.slice(second).every(s=>s.stopped));
-  const muted=sources.length;settings.voice=0;await audio.sayRadio(replies);assert.equal(sources.length,muted+2,'SE still brackets a voice-muted transmission');assert.ok(sources.slice(muted).every(s=>s.buffer.duration<1));
-  settings.voice=1;settings.locale='en';const english=sources.length;await audio.sayRadio(replies);assert.ok(urls.slice(3).every(url=>url.includes('-en-')));await audio.sayRadio([{personId:'kylie',line:KYLIE_TOWER_WARNING}]);assert.ok(sources.slice(english,english+4).every(s=>s.stopped));
+  const muted=sources.length;settings.voice=0;await audio.sayRadio(replies);assert.equal(sources.length,muted+2,'SE still brackets a voice-muted transmission');assert.ok(sources.slice(muted).every(s=>s.buffer.duration<1));sources[muted].onended();sources[muted+1].onended();
+  settings.voice=1;settings.locale='en';const english=sources.length;await audio.sayRadio(replies);assert.ok(urls.slice(3).every(url=>url.includes('-en-')));await audio.sayRadio([{personId:'kylie',line:KYLIE_TOWER_WARNING}]);assert.equal(sources.length,english+4);assert.ok(sources.slice(english,english+4).every(s=>!s.stopped));
+ });
+});
+test('F1 radio squelch and new communications wait for the current transmission to finish',async()=>{
+ await radioAudioFixture(async({audio,sources})=>{
+  await audio.sayRadio([{personId:'kylie',line:RADIO_DEFAULT_REPLY}]);assert.equal(sources.length,2);
+  const activeVoice=sources[1];await audio.radioSquelch();await audio.sayRadio([{personId:'sheridan',line:RADIO_DEFAULT_REPLY}]);
+  assert.equal(activeVoice.stopped,false);assert.equal(sources.length,2);
+  sources[0].onended();activeVoice.onended();assert.equal(sources.length,3);
+  sources[2].onended();assert.equal(sources.length,4);assert.ok(sources[3].buffer.duration<1);
+  sources[3].onended();await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(sources.length,6);assert.ok(sources[4].buffer.duration<1);assert.equal(sources[5].stopped,false);
+  audio.pause();assert.ok(sources.slice(4).every(source=>source.stopped));
  });
 });
 test('cockpit callouts leave a loading or playing radio transmission running, and alerts replace it',async()=>{
@@ -192,6 +204,14 @@ test('vehicle collision sound uses a short low sine thump and respects sound-eff
  const param={setValueAtTime(v:number){frequencies.push(v);},exponentialRampToValueAtTime(){}};
  audio.ctx={currentTime:0,destination:{},createOscillator:()=>({set type(v:string){waves.push(v);},frequency:param,connect(){},start(){starts.push(1);},stop(){}}),createGain:()=>({gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}})} as unknown as AudioContext;
  audio.sound('collision');assert.deepEqual(waves,['sine']);assert.equal(frequencies[0],70);assert.equal(starts.length,1);settings.sfx=0;audio.sound('collision');assert.equal(starts.length,1);
+});
+
+test('ground barrier contact plays two descending high sine pulses and respects sound-effect mute',()=>{
+ const settings=defaults(),audio=new GameAudio(settings),starts:number[]=[],stops:number[]=[],frequencies:number[]=[],waves:string[]=[];
+ const frequency={setValueAtTime(v:number){frequencies.push(v);},exponentialRampToValueAtTime(v:number){frequencies.push(v);}};
+ audio.ctx={currentTime:0,destination:{},createOscillator:()=>({set type(v:string){waves.push(v);},frequency,connect(){},start(time:number){starts.push(time);},stop(time:number){stops.push(time);}}),createGain:()=>({gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}})} as unknown as AudioContext;
+ audio.sound('barrier');assert.deepEqual(waves,['sine','sine']);assert.deepEqual(frequencies,[1500,760,1750,680]);assert.deepEqual(starts,[0,.095]);assert.equal(stops.length,2);
+ settings.sfx=0;audio.sound('barrier');assert.equal(starts.length,2);
 });
 
 test('Kylie and Sheridan use distinct dedicated male voices for replies and mission dialogue in both locales',()=>{
@@ -266,9 +286,9 @@ test('occupied contact uses female voice two and finishes before a queued result
  const keys=['window','speechSynthesis','SpeechSynthesisUtterance'] as const,previous=new Map(keys.map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
  class Utterance{constructor(public text:string){}lang='';pitch=1;rate=1;volume=1;voice:unknown=null;onend:(()=>void)|null=null;onerror:(()=>void)|null=null;}
  try{Object.defineProperty(globalThis,'window',{configurable:true,value:{speechSynthesis:synth}});Object.defineProperty(globalThis,'speechSynthesis',{configurable:true,value:synth});Object.defineProperty(globalThis,'SpeechSynthesisUtterance',{configurable:true,value:Utterance});
-  const settings=defaults(),audio=new GameAudio(settings);audio.sayOccupied();assert.equal(spoken[0].text,'占拠されています');assert.equal(spoken[0].pitch,.82);assert.equal(spoken[0].rate,.88);assert.equal(spoken[0].voice.name,'Kyoko');audio.pause(true);audio.announceResult(false);assert.equal(spoken.length,1);spoken[0].onend();assert.equal(spoken.at(-1).text,'任務失敗');
+  const settings=defaults(),audio=new GameAudio(settings);audio.sayOccupied();assert.equal(spoken[0].text,'占拠されています！');assert.equal(spoken[0].pitch,.82);assert.equal(spoken[0].rate,.88);assert.equal(spoken[0].voice.name,'Kyoko');audio.pause(true);audio.announceResult(false);assert.equal(spoken.length,1);spoken[0].onend();assert.equal(spoken.at(-1).text,'任務失敗');
   audio.sayOccupied();const cancelled=spoken.at(-1);audio.announceResult(false);audio.pause();const n=spoken.length;cancelled.onend();assert.equal(spoken.length,n);settings.voice=0;audio.sayOccupied();assert.equal(spoken.length,n);
-  settings.voice=1;settings.locale='en';audio.sayOccupied();assert.equal(spoken.at(-1).text,'Occupied.');
+  settings.voice=1;settings.locale='en';audio.sayOccupied();assert.equal(spoken.at(-1).text,'Occupied!');
  }finally{for(const key of keys){const descriptor=previous.get(key);if(descriptor)Object.defineProperty(globalThis,key,descriptor);else Reflect.deleteProperty(globalThis,key);}}
 });
 
@@ -282,7 +302,7 @@ test('minefield discovery uses female voice two for the Japanese warning, suppor
 async function musicFixture(check:(audio:GameAudio,tracks:any[])=>Promise<void>,availableNext=true){
  const {MISSION_3_3}=await import('../content/missions/mission-3-3.ts');const previous=Object.getOwnPropertyDescriptor(globalThis,'Audio'),tracks:any[]=[];
  class Music{src:string;loop=false;volume=1;paused=true;currentTime=0;plays=0;fail=false;defer:(()=>Promise<void>)|null=null;constructor(src:string){this.src=src;tracks.push(this);}pause(){this.paused=true;}play(){this.plays++;this.paused=false;return this.defer?this.defer():this.fail?Promise.reject(new Error('Playback blocked')):Promise.resolve();}}
- try{Object.defineProperty(globalThis,'Audio',{configurable:true,value:Music});const audio=new GameAudio(defaults(),{'bgm-mission-1-1-start':'mission-1-1-start.mp3','bgm-mission-1-1-sentry-combat':availableNext?'sentry-combat.mp3':null,'bgm-mission-3-3':'start.mp3','bgm-fighting-on-the-tundra':'tundra.mp3','bgm-snow-maze':'snow-maze.mp3','bgm-credits':'credits.mp3','bgm-union-march':availableNext?'union-march.mp3':null,'bgm-crossing-the-war-zone':'crossing-the-war-zone.mp3','bgm-sheridan':'sheridan.mp3','bgm-defeated':availableNext?'defeated.mp3':null,'bgm-barren-landscape':'barren-landscape.mp3','bgm-merc-region':availableNext?'merc-region.mp3':null,'bgm-sneaking-in':'sneaking-in.mp3','bgm-rescuing-kylie':'rescuing-kylie.mp3','bgm-infiltrating-darken-territory':availableNext?'infiltrating-darken-territory.mp3':null,'bgm-passenger':availableNext?'passenger.mp3':null,'bgm-betrayal':'betrayal.mp3'});audio.beginMissionMusic(MISSION_3_3);await check(audio,tracks);}
+ try{Object.defineProperty(globalThis,'Audio',{configurable:true,value:Music});const audio=new GameAudio(defaults(),{'bgm-mission-1-1-start':'mission-1-1-start.mp3','bgm-mission-1-1-sentry-combat':availableNext?'sentry-combat.mp3':null,'bgm-mission-3-3':'start.mp3','bgm-fighting-on-the-tundra':'tundra.mp3','bgm-snow-maze':'snow-maze.mp3','bgm-credits':'credits.mp3','bgm-union-march':availableNext?'union-march.mp3':null,'bgm-crossing-the-war-zone':'crossing-the-war-zone.mp3','bgm-sheridan':'sheridan.mp3','bgm-defeated':availableNext?'defeated.mp3':null,'bgm-barren-landscape':'barren-landscape.mp3','bgm-merc-region':availableNext?'merc-region.mp3':null,'bgm-merc-ambush':availableNext?'merc-ambush.mp3':null,'bgm-sneaking-in':'sneaking-in.mp3','bgm-rescuing-kylie':'rescuing-kylie.mp3','bgm-infiltrating-darken-territory':availableNext?'infiltrating-darken-territory.mp3':null,'bgm-passenger':availableNext?'passenger.mp3':null,'bgm-betrayal':'betrayal.mp3'});audio.beginMissionMusic(MISSION_3_3);await check(audio,tracks);}
  finally{if(previous)Object.defineProperty(globalThis,'Audio',previous);else Reflect.deleteProperty(globalThis,'Audio');}
 }
 test('3-3 music starts once at three simulation seconds, loops, preserves position across pause and follows music volume',async()=>{
@@ -456,6 +476,16 @@ test('1-5 plays the assigned combat BGM at launch and stops it when the mission 
   audio.beginMissionMusic(MISSION_1_5);audio.updateMissionMusic(0,false);await Promise.resolve();
   assert.equal(tracks.length,1);assert.equal(tracks[0].src,'sentry-combat.mp3');assert.equal(tracks[0].loop,true);
   audio.resetMissionMusic();assert.equal(tracks[0].paused,true);assert.equal(audio.music,null);
+ });
+});
+
+test('2-1 switches from Merc region to ambush and then to tundra at waypoint 2',async()=>{
+ const {MISSION_2_1}=await import('../content/missions/mission-2-1.ts');
+ await musicFixture(async(audio,tracks)=>{
+  audio.beginMissionMusic(MISSION_2_1);audio.updateMissionMusic(0,false);await Promise.resolve();assert.equal(tracks.at(-1).src,'merc-region.mp3');
+  audio.missionMusicDetected('merc-tactical');audio.updateMissionMusic(1,false);await Promise.resolve();assert.equal(tracks.at(-1).src,'merc-ambush.mp3');
+  audio.updateMissionMusic(2,false,[],false,null,false,false,true);await Promise.resolve();assert.equal(tracks.at(-1).src,'tundra.mp3');
+  audio.missionMusicDetected('merc-tactical');audio.updateMissionMusic(3,false,[],false,null,false,false,true);assert.equal(tracks.length,3);
  });
 });
 

@@ -21,6 +21,13 @@ test('Scorp Rocket Tower lower launch panel hit region stays fixed as its roof t
  tower.aim=Math.PI/2;
  assert.equal(intersectParts(tower,from,to)?.part,'rightWeapon');
 });
+test('Merc Rocket Tower upper launch rack hit regions turn with the head',()=>{
+ const tower=makeUnit('merc-rocket','merc-rocket-tower',0,0,false);
+ const from={x:-10,y:11.4,z:-1},to={x:10,y:11.4,z:-1};
+ assert.equal(intersectParts(tower,from,to),null);
+ tower.aim=Math.PI/2;
+ assert.equal(intersectParts(tower,from,to)?.part,'rightWeapon');
+});
 test('self and enemy damage is local; shields absorb hits and regeneration does not repair parts',()=>{
  for(const own of [true,false]){
   const s=mounted(),u=own?s.mounted!:s.units[1];u.shield=0;const initial=freshParts();s.damage(u,VEHICLES[u.kind].armor*.3,'leftLeg');

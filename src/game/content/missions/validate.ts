@@ -13,7 +13,7 @@ export function validateMissions(missions:readonly MissionDefinition[]):string[]
   const unique=(values:readonly (string|number)[],label:string)=>{const seen=new Set<string|number>();for(const value of values){if(seen.has(value))fail(`duplicate ${label}: ${value}`);seen.add(value);}return seen;};
   if(mission.footWeapons?.laserSite){const site=mission.footWeapons.laserSite;if(!Number.isFinite(site.range)||site.range<=0)fail('laser site range must be positive');if(!site.facilityIds.length)fail('laser site has no facilities');unique(site.facilityIds,'laser site facility ID');for(const id of site.facilityIds)if(!mission.base?.buildings.some(building=>building.id===id))fail(`laser site references missing facility: ${id}`);}
   if(mission.mountedLaserSite){const site=mission.mountedLaserSite;if(!Number.isFinite(site.range)||site.range<=0)fail('mounted laser site range must be positive');if(!site.facilityIds.length)fail('mounted laser site has no facilities');unique(site.facilityIds,'mounted laser site facility ID');for(const id of site.facilityIds)if(!mission.base?.buildings.some(building=>building.id===id))fail(`mounted laser site references missing facility: ${id}`);}
-  const allUnits=[...mission.units,...(mission.rendezvous?.units??[]),...(mission.bridgeEncounter?.units??[])];
+  const allUnits=[...mission.units,...(mission.rendezvous?.units??[]),...(mission.bridgeEncounter?.units??[]),...(mission.reinforcementTriggers??[]).flatMap(trigger=>trigger.units)];
   const units=unique(allUnits.map(u=>u.id),'unit ID');
   const conditionalUnits=new Set(mission.units.filter(unit=>unit.difficulties).map(unit=>unit.id));
   for(const unit of mission.units)if(unit.difficulties){
@@ -25,8 +25,16 @@ export function validateMissions(missions:readonly MissionDefinition[]):string[]
   }
   for(const unit of mission.rendezvous?.units??[])if(unit.difficulties)fail(`rendezvous unit cannot be difficulty-limited: ${unit.id}`);
   for(const unit of mission.bridgeEncounter?.units??[])if(unit.difficulties)fail(`bridge encounter unit cannot be difficulty-limited: ${unit.id}`);
+  for(const unit of mission.reinforcementTriggers?.flatMap(trigger=>trigger.units)??[])if(unit.difficulties)fail(`reinforcement unit cannot be difficulty-limited: ${unit.id}`);
   const waypoints=unique(mission.waypoints.map(w=>w.id),'waypoint ID');
   unique(mission.objectives.map(o=>o.id),'objective ID');
+  unique((mission.reinforcementTriggers??[]).map(trigger=>trigger.id),'reinforcement trigger ID');
+  for(const trigger of mission.reinforcementTriggers??[]){
+   if(!waypoints.has(trigger.waypointId))fail(`reinforcement trigger references missing waypoint: ${trigger.waypointId}`);
+   if(!Number.isFinite(trigger.range)||trigger.range<=0)fail(`reinforcement trigger ${trigger.id} range must be positive`);
+   if(!trigger.units.length)fail(`reinforcement trigger ${trigger.id} needs units`);
+   if(trigger.radioId&&!mission.radioTriggers?.some(cue=>cue.id===trigger.radioId&&cue.event==='scripted'))fail(`reinforcement trigger ${trigger.id} references missing scripted radio: ${trigger.radioId}`);
+  }
   const people=unique([...allUnits.flatMap(u=>u.personId?[u.personId]:[]),...(mission.personnel??[]).map(p=>p.personId)],'person ID');
   if(mission.rendezvous){const meeting=mission.rendezvous;if(!waypoints.has(meeting.waypointId))fail(`rendezvous references missing waypoint: ${meeting.waypointId}`);if(!meeting.units.length)fail('rendezvous needs units');for(const unit of meeting.units)if(!unit.personId||!mission.companions?.some(member=>member.personId===unit.personId&&member.unitId===unit.id))fail(`rendezvous unit lacks matching companion: ${unit.id}`);if(meeting.radioId&&!mission.radioTriggers?.some(trigger=>trigger.id===meeting.radioId&&trigger.event==='scripted'))fail(`rendezvous radio references missing scripted trigger: ${meeting.radioId}`);}
   if(mission.bridgeEncounter){const encounter=mission.bridgeEncounter;if(![mission.terrain.river,...mission.terrain.rivers??[]].some(river=>river?.bridgeId===encounter.bridgeId))fail(`bridge encounter references missing bridge: ${encounter.bridgeId}`);if(!encounter.units.length)fail('bridge encounter needs units');}
@@ -36,6 +44,7 @@ export function validateMissions(missions:readonly MissionDefinition[]):string[]
   if(allUnits.some(designatorEquipped)&&!mission.mountedLaserSite)fail('LaserSite equipment needs a mounted laser site');
   if(mission.shieldProtectionRadius!==undefined&&(!Number.isFinite(mission.shieldProtectionRadius)||mission.shieldProtectionRadius<=0))fail('invalid shield protection radius');
   const unitRef=(id:string,label:string)=>{if(!units.has(id))fail(`${label} references missing unit: ${id}`);else if(conditionalUnits.has(id))fail(`${label} references difficulty-limited unit: ${id}`);};
+  for(const trigger of mission.reinforcementTriggers??[])if(trigger.requiresAliveUnitId){unitRef(trigger.requiresAliveUnitId,`reinforcement trigger ${trigger.id}`);if(!mission.units.some(unit=>unit.id===trigger.requiresAliveUnitId))fail(`reinforcement trigger ${trigger.id} requires a unit present at mission start: ${trigger.requiresAliveUnitId}`);}
   unitRef(mission.assignedUnitId,'assignedUnitId');
   if(mission.startMountedUnitId)unitRef(mission.startMountedUnitId,'startMountedUnitId');
   if(mission.bgm?.afterEliminate){const cue=mission.bgm.afterEliminate;if(!cue.unitIds.length)fail('BGM afterEliminate has no units');unique(cue.unitIds,'BGM afterEliminate unit ID');for(const id of cue.unitIds)unitRef(id,'BGM afterEliminate');}
@@ -46,7 +55,7 @@ export function validateMissions(missions:readonly MissionDefinition[]):string[]
   if(mission.bgm?.afterWaypoint&&!waypoints.has(mission.bgm.afterWaypoint.waypointId))fail(`BGM afterWaypoint references missing waypoint: ${mission.bgm.afterWaypoint.waypointId}`);
   const targets=new Set([...units,...(mission.base?.buildings??[]).map((b,i)=>b.id??`facility-${b.kind??'command'}-${i}`)]);
   if(mission.facilityIffDisguise){const disguise=mission.facilityIffDisguise;
-   if(!mission.base?.buildings.some(b=>b.id===disguise.facilityId&&b.kind==='bridge-control'))fail(`IFF disguise references missing bridge control: ${disguise.facilityId}`);
+   if(!mission.base?.buildings.some(b=>b.id===disguise.facilityId&&(b.kind==='bridge-control'||b.kind==='power-plant')))fail(`IFF disguise references missing acquisition facility: ${disguise.facilityId}`);
    if(!/^[0-7]{4}$/.test(disguise.enemyIff)||!/^[0-7]{4}$/.test(disguise.footIff))fail('IFF disguise has invalid code');
    if(!disguise.vehicleIds.length)fail('IFF disguise has no vehicles');
    unique(disguise.vehicleIds,'IFF disguise vehicle ID');for(const id of disguise.vehicleIds)unitRef(id,'IFF disguise');
@@ -62,7 +71,7 @@ export function validateMissions(missions:readonly MissionDefinition[]):string[]
   unique(mission.autoPassengerOnBoard??[],'auto passenger unit ID');
   if(mission.passengerIff){const rule=mission.passengerIff;unitRef(rule.unitId,'passenger IFF');if(!/^[0-7]{4}$/.test(rule.iff))fail('passenger IFF has invalid code');}
   if(mission.vehicleClaim){const claim=mission.vehicleClaim;if(!['union','merc','darken','scorp'].includes(claim.faction))fail('vehicle claim has invalid faction');if(!Number.isFinite(claim.range)||claim.range<=0)fail('vehicle claim range must be positive');if(!claim.unitIds.length)fail('vehicle claim has no units');unique(claim.unitIds,'vehicle claim unit');for(const id of claim.unitIds)unitRef(id,'vehicle claim');}
-  for(const assault of mission.assaults??[]){unitRef(assault.unitId,'assault');targetRef(assault.targetId,'assault');if(!Number.isFinite(assault.startAt)||assault.startAt<0)fail('assault startAt must be nonnegative');if(assault.engageRange!==undefined&&(!Number.isFinite(assault.engageRange)||assault.engageRange<=0))fail('assault engageRange must be positive');if(assault.afterEliminateUnitId){unitRef(assault.afterEliminateUnitId,'assault trigger');if(assault.afterEliminateUnitId===assault.unitId)fail('assault cannot trigger itself');}if(assault.stopWhenBridgeRaisedId&&![mission.terrain.river,...mission.terrain.rivers??[]].some(r=>r?.bridgeId===assault.stopWhenBridgeRaisedId))fail(`assault references missing bridge: ${assault.stopWhenBridgeRaisedId}`);}
+  for(const assault of mission.assaults??[]){unitRef(assault.unitId,'assault');targetRef(assault.targetId,'assault');if(!Number.isFinite(assault.startAt)||assault.startAt<0)fail('assault startAt must be nonnegative');if(assault.engageRange!==undefined&&(!Number.isFinite(assault.engageRange)||assault.engageRange<=0))fail('assault engageRange must be positive');if(assault.afterEliminateUnitId){unitRef(assault.afterEliminateUnitId,'assault trigger');if(assault.afterEliminateUnitId===assault.unitId)fail('assault cannot trigger itself');}if(assault.unlessEliminatedUnitId){unitRef(assault.unlessEliminatedUnitId,'assault suppressor');if(assault.unlessEliminatedUnitId===assault.unitId)fail('assault cannot suppress itself');}if(assault.retaliateOnFacilityHitId&&!mission.base?.buildings.some(building=>building.id===assault.retaliateOnFacilityHitId))fail(`assault references missing retaliation facility: ${assault.retaliateOnFacilityHitId}`);if(assault.retaliateOnFacilityHitOnly&&!assault.retaliateOnFacilityHitId)fail(`assault ${assault.unitId} only retaliates when a facility is hit but has no facility trigger`);if(assault.retaliateOnFacilityHitDuration!==undefined&&(!assault.retaliateOnFacilityHitId||!Number.isFinite(assault.retaliateOnFacilityHitDuration)||assault.retaliateOnFacilityHitDuration<=0))fail('assault facility retaliation duration needs a facility trigger and positive duration');if(assault.stopWhenBridgeRaisedId&&![mission.terrain.river,...mission.terrain.rivers??[]].some(r=>r?.bridgeId===assault.stopWhenBridgeRaisedId))fail(`assault references missing bridge: ${assault.stopWhenBridgeRaisedId}`);}
   for(const assault of mission.assaults??[])if(assault.retaliateAfterHits!==undefined&&(!Number.isInteger(assault.retaliateAfterHits)||assault.retaliateAfterHits<1))fail(`assault retaliation hit count must be a positive integer: ${assault.unitId}`);
   for(const assault of mission.assaults??[])if(assault.retreatAt!==undefined||assault.retreatToRange!==undefined){
    const at=assault.retreatAt??NaN,range=assault.retreatToRange??NaN;
@@ -91,7 +100,13 @@ export function validateMissions(missions:readonly MissionDefinition[]):string[]
    if(objective.type==='board-player'&&!people.has(objective.personId))fail(`objective ${objective.id} references missing person: ${objective.personId}`);
    if(objective.type==='defend'){if(objective.requiredKills!==undefined&&(!Number.isInteger(objective.requiredKills)||objective.requiredKills<1||objective.requiredKills>objective.attackerIds.length))fail(`objective ${objective.id} has invalid requiredKills`);if(!objective.targetIds.length||!objective.attackerIds.length)fail(`objective ${objective.id} has no defense targets or attackers`);for(const id of objective.targetIds)targetRef(id,`objective ${objective.id}`);for(const id of objective.attackerIds)unitRef(id,`objective ${objective.id}`);}
    if(objective.type==='reach'&&!waypoints.has(objective.waypointId))fail(`objective ${objective.id} references missing waypoint: ${objective.waypointId}`);
+   if(objective.type==='meet-person'){
+    const person=mission.personnel?.find(candidate=>candidate.personId===objective.personId);
+    if(!person||person.facilityId||person.boardingTargetId)fail(`objective ${objective.id} references missing infantry person: ${objective.personId}`);
+    if(!Number.isFinite(objective.range)||objective.range<=0)fail(`objective ${objective.id} has invalid meeting range`);
+   }
    if(objective.type==='eliminate'){if(!objective.unitIds.length)fail(`objective ${objective.id} has no targets`);for(const id of objective.unitIds)unitRef(id,`objective ${objective.id}`);}
+   if(objective.type==='eliminate-sortie'&&!mission.infantrySorties?.some(sortie=>sortie.id===objective.sortieId))fail(`objective ${objective.id} references missing infantry sortie: ${objective.sortieId}`);
    if(objective.type==='eliminate-count'){if(!Number.isInteger(objective.requiredKills)||objective.requiredKills<1||objective.requiredKills>objective.unitIds.length)fail(`objective ${objective.id} has invalid requiredKills`);for(const id of objective.unitIds)unitRef(id,`objective ${objective.id}`);}
    if(objective.type==='neutralize'){
     if(!objective.unitIds.length&&!objective.facilityIds.length&&!objective.loweredBridgeId)fail(`objective ${objective.id} has no targets`);
@@ -132,7 +147,8 @@ export function validateMissions(missions:readonly MissionDefinition[]):string[]
   }
   for(const lure of mission.lures??[]){unitRef(lure.unitId,'lure');if(!Number.isInteger(lure.hits)||lure.hits<1)fail('lure hits must be a positive integer');}
   unique((mission.infantrySorties??[]).map(s=>s.id),'infantry sortie ID');
-  for(const sortie of mission.infantrySorties??[]){if(!mission.base?.buildings.some(b=>b.id===sortie.facilityId))fail(`infantry sortie ${sortie.id} references missing facility: ${sortie.facilityId}`);if(!Number.isInteger(sortie.count)||sortie.count<1||!Number.isFinite(sortie.delay)||sortie.delay<0||!Number.isFinite(sortie.interval)||sortie.interval<=0||!Number.isFinite(sortie.range)||sortie.range<=0)fail(`infantry sortie ${sortie.id} has invalid count or timing`);}
+  for(const sortie of mission.infantrySorties??[]){if(!mission.base?.buildings.some(b=>b.id===sortie.facilityId))fail(`infantry sortie ${sortie.id} references missing facility: ${sortie.facilityId}`);if(!Number.isInteger(sortie.count)||sortie.count<1||!Number.isFinite(sortie.delay)||sortie.delay<0||!Number.isFinite(sortie.interval)||sortie.interval<=0||!Number.isFinite(sortie.range)||sortie.range<=0)fail(`infantry sortie ${sortie.id} has invalid count or timing`);if(sortie.boardingTargetId)unitRef(sortie.boardingTargetId,`infantry sortie ${sortie.id}`);for(const id of sortie.afterObjectiveIds??[])if(!mission.objectives.some(objective=>objective.id===id))fail(`infantry sortie ${sortie.id} references missing objective: ${id}`);}
+  if(mission.companionSabotage){const rule=mission.companionSabotage;if(!people.has(rule.personId)||!mission.companions?.some(member=>member.personId===rule.personId))fail('companion sabotage references missing companion');if(!mission.base?.buildings.some(building=>building.id===rule.facilityId&&building.boardable!==false))fail('companion sabotage references missing boardable facility');if(!waypoints.has(rule.afterWaypointId)||!Number.isFinite(rule.range)||rule.range<=0||!Number.isFinite(rule.holdSeconds)||rule.holdSeconds<=0)fail('companion sabotage has invalid waypoint, range or hold time');for(const id of rule.afterObjectiveIds)if(!mission.objectives.some(objective=>objective.id===id))fail(`companion sabotage references missing objective: ${id}`);}
   unique((mission.radioTriggers??[]).map(r=>r.id),'radio trigger ID');
   for(const trigger of mission.radioTriggers??[]){
    if(!people.has(trigger.speakerId))fail(`radio trigger ${trigger.id} references missing speaker: ${trigger.speakerId}`);

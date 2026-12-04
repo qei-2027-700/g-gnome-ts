@@ -29,20 +29,23 @@ test('J prone and K kneeling are exclusive, movement ends kneeling, and boarding
  s.toggleProne();s.flight={altitude:5,vy:0,vx:0,vz:0};s.toggleKneeling();assert.equal(s.prone,true);assert.equal(s.kneeling,false);
  s.flight=null;s.toggleProne();s.human={x:0,z:0};const unit=new Simulation().units[0];unit.x=0;unit.z=0;s.units=[unit];assert.ok(s.board());assert.equal(s.prone,false);assert.equal(s.kneeling,false);
 });
-test('full prone keeps the crawl until full power, then stays down at 32 km/h',()=>{
- const s=foot();step(s,25,{...idle,boost:true});s.toggleProne();assert.equal(s.prone,true);assert.equal(s.throttle,0);
- step(s,25,{...idle,forward:true});assert.equal(s.prone,true);assert.equal(s.throttle,0);assert.ok(Math.abs(s.speed-INFANTRY_MOVEMENT.prone)<1e-8);
- s.events=[];step(s,25,{...idle,boost:true});assert.equal(s.prone,true);assert.equal(s.throttle,1);assert.ok(Math.abs(s.speed*3.6-32)<1e-8);assert.equal(s.events.filter(event=>event.type==='boost').length,1);
- const z=s.human.z;s.events=[];s.tick(.05,idle);assert.ok(s.human.z>z);assert.equal(s.throttle,1);assert.equal(s.prone,true);assert.equal(s.events.filter(event=>event.type==='boost').length,0);
- s.tick(.05,{...idle,stop:true,boost:true});assert.equal(s.throttle,0);assert.equal(s.prone,true);
- step(s,25,{...idle,boost:true});s.tick(.05,{...idle,back:true});assert.equal(s.throttle,0);assert.equal(s.prone,true);step(s,25,{...idle,back:true});assert.ok(Math.abs(s.speed+INFANTRY_MOVEMENT.prone)<1e-8);
+test('J and K stances rise before walking or full-power movement',()=>{
+ const proneWalk=foot();proneWalk.toggleProne();step(proneWalk,25,{...idle,forward:true});
+ assert.equal(proneWalk.prone,false);assert.equal(proneWalk.throttle,0);assert.ok(Math.abs(proneWalk.speed-INFANTRY_MOVEMENT.walk)<1e-8);
+ const proneReverse=foot();proneReverse.toggleProne();step(proneReverse,25,{...idle,back:true});
+ assert.equal(proneReverse.prone,false);assert.ok(Math.abs(proneReverse.speed+INFANTRY_MOVEMENT.walk)<1e-8);
+ const proneBoost=foot();proneBoost.toggleProne();step(proneBoost,25,{...idle,boost:true});
+ assert.equal(proneBoost.prone,false);assert.equal(proneBoost.throttle,1);assert.ok(Math.abs(proneBoost.speed*3.6-32)<1e-8);
+ assert.equal(proneBoost.events.filter(event=>event.type==='boost').length,1);
+ const kneelingBoost=foot();kneelingBoost.toggleKneeling();step(kneelingBoost,25,{...idle,boost:true});
+ assert.equal(kneelingBoost.kneeling,false);assert.equal(kneelingBoost.throttle,1);assert.ok(Math.abs(kneelingBoost.speed*3.6-32)<1e-8);
 });
-test('full power uses each faction manual top speed, including while prone',()=>{
+test('full power uses each faction manual top speed after rising from prone',()=>{
  for(const faction of ['union','merc','darken','scorp'] as const){
   const standing=foot();standing.mission.playerFaction=faction;step(standing,25,{...idle,boost:true});
   assert.ok(Math.abs(standing.speed-infantryTopSpeed(faction))<1e-8,faction);assert.equal(Math.round(standing.speed*3.6),INFANTRY_MAX_KPH[faction]);
   const prone=foot();prone.mission.playerFaction=faction;prone.toggleProne();step(prone,25,{...idle,boost:true});
-  assert.equal(prone.prone,true);assert.equal(prone.throttle,1);assert.ok(Math.abs(prone.speed-infantryTopSpeed(faction))<1e-8,`${faction} prone`);
+  assert.equal(prone.prone,false);assert.equal(prone.throttle,1);assert.ok(Math.abs(prone.speed-infantryTopSpeed(faction))<1e-8,`${faction} after rising`);
  }
 });
 test('full power cannot accelerate a player during an ejection flight',()=>{

@@ -46,6 +46,7 @@ export const INFANTRY_LASER_SITE={cooldown:1,displayName:'LaserSite'} as const;
 export const VISOM_SPEED=96;
 // Provisional shared firing intervals; individual mission weapon overrides can replace them.
 export const MACHINE_GUN_INTERVAL=.36;
+export const MACHINE_GUN_SLOW_INTERVAL=.6;
 export const MISSILE_INTERVAL=2;
 // Manual p.46: PUG range/velocity/armor damage; radius and homing remain provisional.
 // lethality is the manual infantry column. A direct hit still kills. Vehicle damage and splash stay as they were.
@@ -61,7 +62,7 @@ export const MISSILES={
 };
 
 // infantryDamage is the manual lethality column. Vehicle damage stays the previous figure. 3cREAP is not in the manual; its 4.5 stays provisional.
-export const MACHINE_GUNS={FLECH:{range:150,interval:.45,damage:3,infantryDamage:6},DASY:{range:180,interval:.6,damage:4,infantryDamage:9,projectileSpeed:40},TCREAP:{range:160,interval:MACHINE_GUN_INTERVAL,damage:3,infantryDamage:4,projectileSpeed:60},'3cREAP':{range:160,interval:.4,damage:3,infantryDamage:4.5,projectileSpeed:40},zWASP:{range:180,interval:MACHINE_GUN_INTERVAL,damage:3,infantryDamage:7,projectileSpeed:60},
+export const MACHINE_GUNS={FLECH:{range:150,interval:MACHINE_GUN_SLOW_INTERVAL,damage:3,infantryDamage:6},DASY:{range:180,interval:MACHINE_GUN_SLOW_INTERVAL,damage:4,infantryDamage:9,projectileSpeed:40},TCREAP:{range:160,interval:MACHINE_GUN_INTERVAL,damage:3,infantryDamage:4,projectileSpeed:60},'3cREAP':{range:160,interval:MACHINE_GUN_INTERVAL,damage:3,infantryDamage:4.5,projectileSpeed:40},zWASP:{range:180,interval:MACHINE_GUN_INTERVAL,damage:3,infantryDamage:7,projectileSpeed:60},
  // Manual: High-caliber Riot-Suppression Machine Gun. Range 100 m, armor damage 1, lethality 10. Velocity 600 and the 37.5 m / 40-point radius are not implemented. Visible speed matches the other projectile guns.
  POPPR:{range:100,interval:MACHINE_GUN_INTERVAL,damage:1,infantryDamage:10,projectileSpeed:60}};
 export type MachineGun=keyof typeof MACHINE_GUNS;

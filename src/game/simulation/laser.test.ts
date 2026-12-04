@@ -82,9 +82,18 @@ test('Union AIP holds ARC-M until the beam can reach and closes from detection r
  assert.ok(gunShots>0);
 });
 test('Union AIP 3cREAP waits for its faster interval on repeated player shots',()=>{
- const s=mounted('union-aip'),u=s.mounted!,before=u.slotAmmo[1]!;s.fire(2);assert.equal(u.slotAmmo[1],before-1);assert.equal(u.slotCooldown[1],MACHINE_GUNS['3cREAP'].interval);assert.equal(MACHINE_GUNS['3cREAP'].interval,.4);
- step(s,19);s.fire(2);assert.equal(u.slotAmmo[1],before-1);
+ const s=mounted('union-aip'),u=s.mounted!,before=u.slotAmmo[1]!;s.fire(2);assert.equal(u.slotAmmo[1],before-1);assert.equal(u.slotCooldown[1],MACHINE_GUNS['3cREAP'].interval);assert.equal(MACHINE_GUNS['3cREAP'].interval,.36);
+ step(s,17);s.fire(2);assert.equal(u.slotAmmo[1],before-1);
  step(s,2);s.fire(2);assert.equal(u.slotAmmo[1],before-2);
+});
+test('Union ASV TCREAP projectiles travel faster without changing other TCREAP chassis',()=>{
+ assert.equal(MACHINE_GUNS.TCREAP.projectileSpeed,60);
+ const asv=mounted('union-asv'),asvUnit=asv.mounted!;asv.fire(1);
+ const asvBolt=asv.missiles.find(p=>p.weapon==='TCREAP')!;assert.ok(asvBolt);
+ assert.ok(Math.abs(Math.hypot(asvBolt.vx,asvBolt.vy,asvBolt.vz)-90)<1e-8);assert.equal(asvBolt.life,160/90);assert.equal(asvUnit.slotCooldown[0],MACHINE_GUN_INTERVAL);
+ const tactical=mounted('union-tactical');tactical.fire(2);
+ const tacticalBolt=tactical.missiles.find(p=>p.weapon==='TCREAP')!;assert.ok(tacticalBolt);
+ assert.ok(Math.abs(Math.hypot(tacticalBolt.vx,tacticalBolt.vy,tacticalBolt.vz)-60)<1e-8);assert.equal(tacticalBolt.life,160/60);
 });
 test('3cREAP uses its slower projectile speed and deals damage only after contact',()=>{
  const s=mounted('union-aip'),target=makeUnit('target','merc-sentry',0,118);s.units.push(target);s.mission.base=undefined;s.mission.rocks=[];s.mission.terrain.cliffs=[];s.mission.terrain.peaks=[];

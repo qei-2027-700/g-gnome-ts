@@ -902,6 +902,13 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
   private retargetAttackOrders(fromId:string,toId:string){
     for(const actor of [...this.units,...this.soldiers])if(actor.order?.kind==='attack'&&actor.order.targetId===fromId)actor.order={kind:'attack',targetId:toId};
   }
+  private killVehiclePassengers(unit:Unit){
+    for(const soldier of this.soldiers)if(soldier.alive&&soldier.passengerOf===unit.id){
+      soldier.health=0;soldier.alive=false;soldier.flight=null;soldier.velocity=undefined;soldier.passengerOf=undefined;this.cancelBoarding(soldier);
+      this.emit({type:'soldier-death',soldier,faction:soldier.faction,position:{x:unit.x,y:unit.spec.height*.6,z:unit.z}});
+    }
+    unit.passengers=[];
+  }
   private killVehicleCrew(unit:Unit){
     if(!unit.alive)return;
     const crew=this.soldiers.filter(s=>s.alive&&(s.driverOf===unit.id||s.passengerOf===unit.id));
@@ -1226,7 +1233,64 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     vehicle.speed=stopped?0:vehicle.speed*Math.min(1,distance(start,position)/length);if(vehicle===this.mounted)this.speed=vehicle.speed;
   }
 
-  damage(u:Unit|null,amount:number,part:BodyPart='hull',position?:Point3,attacker?:CombatTarget|null,weapon?:string){if(u){if(!u.alive)return;if(amount>0&&attacker===this.mounted)this.notePlayerStrike(u);if(amount>0&&u!==this.mounted&&u.pilot){u.alert=true;if(weapon!=='VISOM'){const threshold=this.mission.assaults?.find(assault=>assault.unitId===u.id)?.retaliateAfterHits;if(threshold){const hits=(this.assaultHitCounts.get(u.id)??0)+1;this.assaultHitCounts.set(u.id,hits);if(hits>=threshold)this.rememberAggressor(u,attacker??null);}else this.rememberAggressor(u,attacker??null);}}const absorbed=Math.min(u.shield,amount);u.shield-=absorbed;const penetrated=amount-absorbed;const previousHealth=u.parts[part];applyPartDamage(u.parts,part,penetrated,u.spec.armor,part==='cockpit'&&!!position&&mercAipUpperTurret(u,position));if(u===this.mounted&&previousHealth>PART_DAMAGE_THRESHOLDS.yellow&&u.parts[part]<=PART_DAMAGE_THRESHOLDS.yellow&&u.parts[part]>PART_DAMAGE_THRESHOLDS.critical)this.pendingDamageWarning=u;if(penetrated>0)u.armor=u.spec.armor*PARTS.reduce((total,key)=>total+u.parts[key],0)/PARTS.length;u.lastHit=this.time;this.emit({type:'hit',unit:u,part,position,weapon});if(u.parts[part]<=0&&(part!=='leftWeapon'&&part!=='rightWeapon'||u.kind==='merc-aip')){const playerWasMounted=this.mounted===u,respawns=this.mission.respawningUnits?.includes(u.id)&&!playerWasMounted;if(this.passenger===u)this.exitPassenger();for(const soldier of this.soldiers)if(soldier.passengerOf===u.id)this.exitPassenger(soldier);for(const soldier of this.soldiers)if(soldier.boardingTarget===u.id)this.cancelBoarding(soldier);if(u.pilot&&!playerWasMounted)this.forceEject(u,'destruction');u.armor=0;u.alive=false;u.pilot=false;u.order=null;u.speed=0;this.retreatDestroyedCompanion(u);if(respawns)this.scheduleRespawn(u);else this.emit({type:'destroy',unit:u});if(playerWasMounted){this.releaseGuidance('destroyed');this.eject();}}}else{if(this.humanHealth<=0)return;const wasAlive=this.humanHealth>0;this.humanHealth=Math.max(0,this.humanHealth-amount);if(wasAlive&&this.humanHealth<=0){this.emit({type:'soldier-death',faction:this.mission.playerFaction,position:position??{x:this.human.x,y:(this.flight?.altitude??this.deckAt(this.human.x,this.human.z))+1,z:this.human.z}});this.status='lost';this.releaseGuidance('destroyed');this.emit({type:'lose'});}}}
+  damage(u:Unit|null,amount:number,part:BodyPart='hull',position?:Point3,attacker?:CombatTarget|null,weapon?:string){
+    if(u){
+      if(!u.alive)return;
+      if(amount>0&&attacker===this.mounted)this.notePlayerStrike(u);
+      if(amount>0&&u!==this.mounted&&u.pilot){
+        u.alert=true;
+        if(weapon!=='VISOM'){
+          const threshold=this.mission.assaults?.find(assault=>assault.unitId===u.id)?.retaliateAfterHits;
+          if(threshold){
+            const hits=(this.assaultHitCounts.get(u.id)??0)+1;
+            this.assaultHitCounts.set(u.id,hits);
+            if(hits>=threshold)this.rememberAggressor(u,attacker??null);
+          }else this.rememberAggressor(u,attacker??null);
+        }
+      }
+      const absorbed=Math.min(u.shield,amount);u.shield-=absorbed;
+      const penetrated=amount-absorbed,previousHealth=u.parts[part];
+      applyPartDamage(u.parts,part,penetrated,u.spec.armor,part==='cockpit'&&!!position&&mercAipUpperTurret(u,position));
+      if(u===this.mounted&&previousHealth>PART_DAMAGE_THRESHOLDS.yellow&&u.parts[part]<=PART_DAMAGE_THRESHOLDS.yellow&&u.parts[part]>PART_DAMAGE_THRESHOLDS.critical)this.pendingDamageWarning=u;
+      if(penetrated>0)u.armor=u.spec.armor*PARTS.reduce((total,key)=>total+u.parts[key],0)/PARTS.length;
+      u.lastHit=this.time;this.emit({type:'hit',unit:u,part,position,weapon});
+      if(u.parts[part]<=0&&(part!=='leftWeapon'&&part!=='rightWeapon'||u.kind==='merc-aip')){
+        const playerWasMounted=this.mounted===u,noEjectionSeat=u.spec.ejectionSeat===false,respawns=this.mission.respawningUnits?.includes(u.id)&&!playerWasMounted;
+        if(this.passenger===u){
+          if(noEjectionSeat){
+            this.passenger=null;this.human={x:u.x,z:u.z};this.flight=null;this.humanVelocity={x:0,z:0};
+            this.damage(null,this.humanHealth,'hull',{x:u.x,y:u.spec.height*.6,z:u.z},u);
+          }else this.exitPassenger();
+        }
+        for(const soldier of this.soldiers)if(soldier.boardingTarget===u.id)this.cancelBoarding(soldier);
+        if(noEjectionSeat){
+          this.killVehiclePassengers(u);
+          if(u.pilot&&!playerWasMounted)this.forceEject(u,'destruction');
+        }
+        else{
+          for(const soldier of this.soldiers)if(soldier.passengerOf===u.id)this.exitPassenger(soldier);
+          if(u.pilot&&!playerWasMounted)this.forceEject(u,'destruction');
+        }
+        u.armor=0;u.alive=false;u.pilot=false;u.order=null;u.speed=0;
+        this.retreatDestroyedCompanion(u);
+        if(respawns)this.scheduleRespawn(u);else this.emit({type:'destroy',unit:u});
+        if(playerWasMounted){
+          if(noEjectionSeat){
+            this.mounted=null;this.human={x:u.x,z:u.z};this.humanYaw=u.yaw;this.humanVelocity={x:0,z:0};this.flight=null;
+            this.damage(null,this.humanHealth,'hull',{x:u.x,y:u.spec.height*.6,z:u.z},u);
+          }
+          else{this.releaseGuidance('destroyed');this.eject();}
+        }
+      }
+      return;
+    }
+    if(this.humanHealth<=0)return;
+    const wasAlive=this.humanHealth>0;this.humanHealth=Math.max(0,this.humanHealth-amount);
+    if(wasAlive&&this.humanHealth<=0){
+      this.emit({type:'soldier-death',faction:this.mission.playerFaction,position:position??{x:this.human.x,y:(this.flight?.altitude??this.deckAt(this.human.x,this.human.z))+1,z:this.human.z}});
+      this.status='lost';this.releaseGuidance('destroyed');this.emit({type:'lose'});
+    }
+  }
   private weaponInterval(unit:Unit,weapon:VehicleWeapon){if(isDesignator(weapon))return INFANTRY_LASER_SITE.cooldown;return unit.spec.weaponIntervals?.[weapon]??(isMissile(weapon)?this.weapons.missiles[weapon].interval:isLaser(weapon)?this.weapons.lasers[weapon].interval:this.weapons.guns[weapon as MachineGun].interval);}
   fire(slot:number){if(this.passenger||this.insideFacility||this.guidedMissile)return;const u=this.mounted;if(u&&!this.unitPowered(u))return;if(!u){this.fireFoot(slot);return;}
     const index=slot-1,weapon=u.spec.weapons[index];if(!weapon||!this.weaponSlotIntact(u,weapon,index)||u.slotCooldown[index]>0)return;
@@ -1291,7 +1355,7 @@ this.footRechargePending.clear();this.centerVehicle(u,false);this.humanVelocity=
     return [-1,1].filter(side=>this.mountIntact(unit,side)).map(side=>({x:unit.x+Math.cos(unit.aim)*side*mount.x+Math.sin(unit.aim)*muzzleForward,y:muzzleY,z:unit.z-Math.sin(unit.aim)*side*mount.x+Math.cos(unit.aim)*muzzleForward}));
   }
   private fireMachineGunProjectile(unit:Unit,weapon:MachineGun,from:Point3,to:Point3,origins=this.weaponOrigins(unit,weapon,from)){
-    const profile=this.weapons.guns[weapon],speed=profile.projectileSpeed;if(speed===undefined)return;
+    const profile=this.weapons.guns[weapon],speed=unit.spec.weaponProjectileSpeeds?.[weapon]??profile.projectileSpeed;if(speed===undefined)return;
     for(const origin of origins){
       const length=Math.hypot(to.x-origin.x,to.y-origin.y,to.z-origin.z)||1;
       const p:Missile={...origin,id:this.nextMissileId++,owner:unit.id,playerOwned:unit===this.mounted,weapon,vx:(to.x-origin.x)/length*speed,vy:(to.y-origin.y)/length*speed,vz:(to.z-origin.z)/length*speed,damage:profile.damage,infantryDamage:profile.infantryDamage,radius:.12,life:profile.range/speed};

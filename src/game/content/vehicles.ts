@@ -1,5 +1,5 @@
 import type {
-  VehicleWeapon
+  MachineGun,VehicleWeapon
 } from './weapons.ts';
 export type Faction = 'union' | 'merc' | 'darken' | 'scorp';
 // Fixed towers do not fire at targets inside this provisional close range.
@@ -9,7 +9,7 @@ export const MESON_TOWER_DOWN_PITCH_LIMIT=-.28; // Provisional original-game vie
 export const UNION_ROCKET_WEAK_HOMING_SCALE=.5;
 export type VehicleSpec={
   missileHomingScale?:Partial<Record<VehicleWeapon,
-  number>>;missileSlotHomingScale?:readonly (number|undefined)[];weaponIntervals?:Partial<Record<VehicleWeapon,number>>;powerSupply?:'external';boardable?:boolean;ejectionSeat?:boolean;category?:'vehicle'|'tower'|'hovercraft';hoverHeight?:number;mineDetectorRange?:number;name:string;jp:string;faction:Faction;speed:number;shield:number;energy:number;armor:number;height:number;passengerCapacity:number;color:string;weapons:readonly VehicleWeapon[
+  number>>;missileSlotHomingScale?:readonly (number|undefined)[];weaponIntervals?:Partial<Record<VehicleWeapon,number>>;weaponProjectileSpeeds?:Partial<Record<MachineGun,number>>;powerSupply?:'external';boardable?:boolean;ejectionSeat?:boolean;category?:'vehicle'|'tower'|'hovercraft';hoverHeight?:number;mineDetectorRange?:number;name:string;jp:string;faction:Faction;speed:number;shield:number;energy:number;armor:number;height:number;passengerCapacity:number;color:string;weapons:readonly VehicleWeapon[
   ];torsoLimit:number;voice:'young'|'solemn';initialAmmo:Partial<Record<VehicleWeapon,
 number>>;ai:{
   minimumRange?:number;detection:number;pursuitRange?:number;waitForClearShot?:boolean;strafe:number;keepMoving:boolean;stopDistance:number;missileVolley:number
@@ -188,7 +188,7 @@ const BASE_VEHICLES = {
     drive:{idle:72,rev:52,harmonic:2.5,filter:320,volume:.035,wave:'triangle'}
   },
   'merc-sentry': {
-    ejectionSeat:true,
+    ejectionSeat:false,
     name:'Merc Sentry HAWC',
     jp:'メルク軍 セントリー ホーク',
     faction:'merc',
@@ -220,7 +220,7 @@ const BASE_VEHICLES = {
     drive:{idle:110,rev:90,harmonic:2,filter:450,volume:.032,wave:'sine'}
   },
   'merc-tactical': {
-    ejectionSeat:true,
+    ejectionSeat:false,
     name:'Merc Tactical Defense HAWC',
     jp:'メルク軍 タクティカル ディフェンス ホーク',
     faction:'merc',
@@ -258,7 +258,7 @@ const BASE_VEHICLES = {
   },
   // Manual p.52: Venom's speed/shield/energy/height and standard armament. External geometry, armor, articulation and AI are provisional.
   'merc-assault':{
-    ejectionSeat:true,
+    ejectionSeat:false,
     name:'Merc Heavy Assault HAWC',
     jp:'メルク軍 アサルト ホーク',
     faction:'merc',
@@ -438,7 +438,7 @@ const BASE_VEHICLES = {
   // Manual p.53: Razor hovercraft. Hover gap, armor and AI remain provisional.
   // Manual p.51: WidowMaker. Armor and geometry remain provisional.
   'merc-cruiser':{
-    ejectionSeat:true,
+    ejectionSeat:false,
     name:'Merc Cruiser HAWC (WidowMaker)',
     jp:'メルク軍 ホーク クルーザー',
     faction:'merc',
@@ -508,7 +508,7 @@ const BASE_VEHICLES = {
     category:'hovercraft',
     // Provisional cruise. Darken and Scorp AIP inherit it. The original altitude is unconfirmed.
     hoverHeight:1.8,
-    ejectionSeat:true,
+    ejectionSeat:false,
     name:'Merc Airborne Insurgence Platform (Razor)',
     jp:'メルク軍 エアボーンインサージェンスプラットフォーム',
     faction:'merc',
@@ -677,6 +677,7 @@ export function pitchDarkenTactical(localY:number,localZ:number){
  return {y:DARKEN_TACTICAL_TORSO_Y+localY*c-localZ*s,z:localY*s+localZ*c};
 }
 export const VEHICLES={...BASE_VEHICLES,
+  'union-asv':{...BASE_VEHICLES['union-asv'],weaponProjectileSpeeds:{TCREAP:90}},
  // The Union card shows a square gray tower with red corner rails and paired rocket racks.
  // Chassis dimensions and combat values remain provisional until measured from gameplay.
  'union-rocket-tower':{...BASE_VEHICLES['scorp-rocket-tower'],name:'Union Rocket Tower',jp:'ユニオン軍 ロケットタワー',faction:'union',color:'#aeb2ae',
@@ -728,7 +729,7 @@ export const VEHICLES={...BASE_VEHICLES,
  // Manual p.52 (Legionnaire): 90 km/h, shield 25, energy 1200, height 4.1 m, one CHUM (40) and one zWASP (500).
  // Mass 12 t has no field. Armor 100 and three passenger seats stay the Union ASV provisional values.
  // The mesh is the Union ASV hull tinted #727c8c. Height lifts the torso (height*0.6) and does not rescale that hull.
- 'merc-asv':{...BASE_VEHICLES['union-asv'],ejectionSeat:true,name:'Merc ASV',jp:'メルク軍 アーマードサポートビークル',faction:'merc',speed:90,shield:25,energy:1200,height:4.1,color:'#727c8c',
+ 'merc-asv':{...BASE_VEHICLES['union-asv'],ejectionSeat:false,name:'Merc ASV',jp:'メルク軍 アーマードサポートビークル',faction:'merc',speed:90,shield:25,energy:1200,height:4.1,color:'#727c8c',
   weapons:['CHUM','zWASP'],initialAmmo:{CHUM:40,zWASP:500}},
  // Manual p.54: CHUM and UNKPA with a self-contained power supply. The card shows a blue bowl, flared gray pedestal and one upper rack.
  // Tube count and depth are unclear; the eight visible ports, dimensions and silhouette proportions are provisional.

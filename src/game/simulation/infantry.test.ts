@@ -424,11 +424,29 @@ test('holding a trigger through automatic passenger boarding and ejection cannot
  s.tick(.02,{...idle,fire1:true});assert.equal(s.events.some(e=>e.type==='shot'),false);s.tick(.02,idle);s.tick(.02,{...idle,fire1:true});assert.equal(s.events.filter(e=>e.type==='shot').length,1);
 });
 
-for(const kind of ['merc-sentry','merc-tactical','merc-assault','merc-cruiser','merc-aip','merc-asv'] as const)test(`${kind} ejects its pilot like other factions`,()=>{
- const s=new Simulation(),unit=makeUnit('merc-with-seat',kind,0,30,false);s.units=[unit];s.human={x:0,z:30};assert.ok(s.board());assert.equal(unit.spec.ejectionSeat,true);
- s.eject();assert.ok(s.flight);const launchAltitude=s.flight!.altitude;assert.ok(launchAltitude>0);assert.equal(s.mounted,null);assert.equal(s.events.at(-1)?.launch,true);step(s,.3);assert.ok(s.flight!.altitude>launchAltitude);
+for(const kind of ['merc-sentry','merc-tactical','merc-assault','merc-cruiser','merc-aip','merc-asv'] as const)test(`${kind} has no ejection seat and its pilot dies when destroyed`,()=>{
+ const s=new Simulation(),unit=makeUnit('merc-without-seat',kind,0,30,false);s.units=[unit];s.human={x:0,z:30};assert.ok(s.board());assert.equal(unit.spec.ejectionSeat,false);
+ s.eject();assert.equal(s.flight,null);assert.equal(s.mounted,null);assert.equal(s.events.at(-1)?.launch,false);
  const enemy=new Simulation(),target=makeUnit('merc-enemy',kind,0,60,true);enemy.units=[target];target.shield=0;enemy.damage(target,9999);
- const escapee=enemy.soldiers[0];assert.equal(target.alive,false);assert.equal(enemy.soldiers.filter(p=>p.alive).length,1);assert.ok(escapee.flight);assert.equal(enemy.events.filter(e=>e.type==='pilot-eject').length,1);assert.equal(enemy.events.filter(e=>e.type==='soldier-death').length,0);step(enemy,3.5);assert.equal(escapee.flight,null);assert.ok(escapee.alive);
+ assert.equal(target.alive,false);assert.equal(enemy.soldiers.filter(p=>p.alive).length,0);assert.equal(enemy.events.filter(e=>e.type==='pilot-eject').length,0);assert.equal(enemy.events.filter(e=>e.type==='soldier-death'&&e.faction==='merc').length,1);
+});
+
+test('Mission 2-6 Merc AIP pilots die with their craft instead of ejecting',async()=>{
+ const {MISSION_2_6}=await import('../content/missions/mission-2-6.ts');
+ const s=new Simulation('Easy',MISSION_2_6),aip=s.units.find(unit=>unit.kind==='merc-aip')!;
+ assert.equal(aip.spec.ejectionSeat,false);aip.shield=0;s.damage(aip,9999,'cockpit');
+ assert.equal(aip.alive,false);assert.equal(s.soldiers.some(person=>person.sourceVehicle===aip.id&&person.alive),false);
+ assert.equal(s.events.some(event=>event.type==='pilot-eject'&&event.unit===aip),false);assert.equal(s.events.some(event=>event.type==='soldier-death'&&event.faction==='merc'),true);
+});
+
+test('destroying a Merc AIP kills its player pilot and player and troop passengers',()=>{
+ const piloted=new Simulation(),craft=makeUnit('player-merc-aip','merc-aip',0,30,false);piloted.units=[craft];piloted.human={x:0,z:30};assert.ok(piloted.board());piloted.damage(craft,9999,'hull');
+ assert.equal(piloted.humanHealth,0);assert.equal(piloted.status,'lost');assert.equal(piloted.mounted,null);assert.equal(piloted.events.some(event=>event.type==='eject'&&event.unit===craft),false);
+ const {s,carrier}=occupiedCarrier(false,'merc-aip');carrier.iff=s.iff;s.tick(.02,idle);assert.equal(s.passenger,carrier);
+ const source=makeUnit('troop-source','union-aip',50,50,true);s.units.push(source);const troop=s.forceEject(source,'boarding')!;troop.passengerOf=carrier.id;carrier.passengers.push(troop.id);
+ carrier.shield=0;s.damage(carrier,9999,'hull');
+ assert.equal(s.humanHealth,0);assert.equal(s.status,'lost');assert.equal(s.passenger,null);assert.equal(troop.alive,false);assert.equal(troop.passengerOf,undefined);
+ assert.ok(s.events.some(event=>event.type==='soldier-death'&&event.soldier===troop));assert.equal(s.events.some(event=>event.type==='pilot-eject'&&event.unit===carrier),false);
 });
 
 for(const kind of ['merc-rocket-tower','merc-meson-tower','scorp-rocket-tower'] as const)test(`${kind} ejects its pilot to the ground without jumping`,()=>{
